@@ -87,3 +87,4 @@ scratch/
 ^\.claude
 ^\.downstream\.json
 ^cpan_tester_reports/
+^plans/
