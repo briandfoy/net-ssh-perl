@@ -262,6 +262,7 @@ sub login {
         $ssh->debug("Got channel open confirmation, requesting shell.");
         $channel->request("shell", 0);
     }
+    return 1;
 }
 
 sub _login {

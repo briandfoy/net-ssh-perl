@@ -419,6 +419,7 @@ sub login {
         $pass = $CONFIG->{ssh_password};
     }
     $ssh->{config}->set('pass', $pass);
+    return 1;
 }
 
 sub _login { }
@@ -910,6 +911,9 @@ another protocol over SSH, however, you may want to
 prevent this behavior.  Passing a true value in I<$suppress_shell>
 will prevent the shell channel from being opened (SSH2 only).
 
+I<login> returns 1 if it works, and dies if it doesn't. See
+L</"ERROR HANDLING">.
+
 =head2 ($out, $err, $exit) = $ssh->cmd($cmd, [ $stdin ])
 
 Runs the command I<$cmd> on the remote server and returns
@@ -1099,6 +1103,30 @@ but with a few important differences, due to the differences
 mentioned above between SSH-1 and SSH-2.
 
 =back
+
+=head1 ERROR HANDLING
+
+I<new>, I<login> and I<cmd> die if something goes wrong, such as when
+they can't connect or the server refuses the login. Use I<eval> to handle
+that yourself:
+
+    my($out, $err, $exit);
+    eval {
+        my $ssh = Net::SSH::Perl->new($host);
+        $ssh->login($user, $pass);
+        ($out, $err, $exit) = $ssh->cmd($cmd);
+        1;
+    } or die "Can't run $cmd on $host: $@";
+
+    if (!defined $exit) { warn "$cmd didn't finish\n" }
+    elsif ($exit)       { warn "$cmd failed with exit status $exit\n" }
+
+It's not an error for I<cmd> if the command fails, so check I<$exit> too.
+It's undefined if a signal stopped the command, or if the connection
+closed before the command finished.
+
+With the SSH-1 protocol, I<login> only saves the username and password.
+I<cmd> is what logs in, so that's where it dies if the server refuses.
 
 =head1 ADVANCED METHODS
 
