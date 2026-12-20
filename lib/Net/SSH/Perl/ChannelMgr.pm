@@ -136,6 +136,7 @@ sub input_extended_data {
     return unless $c->{type} == SSH_CHANNEL_OPEN;
     my $code = $packet->get_int32;
     my $data = $packet->get_str;
+    $c->{local_window} -= length $data;
     $c->{extended}->append($data);
 }
 

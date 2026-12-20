@@ -17,7 +17,7 @@ use Net::SSH::Perl::SSH2;
 
 =head1 NAME
 
-14-large-input.t - check sending a lot of input to a command
+14-large-input.t - check commands with a lot of input or output
 
 =head1 DESCRIPTION
 
@@ -54,6 +54,15 @@ server ends the connection if it does.
 =item * closes the connection
 
 =back
+
+=head2 Output on STDERR
+
+The client has a window too, and what the command sends to STDOUT and
+STDERR both use it up. This module used to make the window larger only
+for STDOUT, so after 32 KB on STDERR the server waited forever. One
+subtest has the server send all of the data back on STDERR. The server
+also checks that the client never makes the window larger than it was at
+the start.
 
 =cut
 
@@ -97,7 +106,15 @@ for my $name ( sort keys %size ) {
     subtest "cmd, $name, and the server sends it back" => sub {
         my($out) = run( echo => $data );
         is $@, '', 'cmd lives';
-        ok $out eq $data, 'all of the data comes back';
+        ok defined $out && $out eq $data, 'all of the data comes back';
+        check_server();
+        };
+
+    subtest "cmd, $name, and the server sends it back on STDERR" => sub {
+        my($out, $err) = run( stderr => $data );
+        is $@, '', 'cmd lives';
+        ok defined $err && $err eq $data, 'all of the data comes back';
+        is length( $out // '' ), 0, 'nothing is on STDOUT';
         check_server();
         };
     }
@@ -178,7 +195,7 @@ sub receive {
     if( $type == SSH2_MSG_CHANNEL_OPEN ) {
         $packet->get_str;
         $server{id} = $packet->get_int32;
-        $server{client_window} = $packet->get_int32;
+        $server{client_window} = $server{client_start} = $packet->get_int32;
         reply( SSH2_MSG_CHANNEL_OPEN_CONFIRMATION, 'N4', $server{id}, 0, WINDOW, 32_768 );
         return;
         }
@@ -192,7 +209,7 @@ sub receive {
         my $data = $packet->get_str;
         push @{ $server{errors} }, 'sent no data' unless length $data;
         $server{data}   .= $data;
-        $server{queue}  .= $data if $server{mode} eq 'echo';
+        $server{queue}  .= $data if sends_back();
         $server{window} -= length $data;
         push @{ $server{errors} }, 'sent more than the window' if $server{window} < 0;
         send_queue();
@@ -200,17 +217,21 @@ sub receive {
         }
     elsif( $type == SSH2_MSG_CHANNEL_WINDOW_ADJUST ) {
         $server{client_window} += $packet->get_int32;
+        push @{ $server{errors} }, 'made its window too large'
+            if $server{client_window} > $server{client_start};
         send_queue();
         }
     elsif( $type == SSH2_MSG_CHANNEL_EOF ) {
         $server{eof}   = 1;
-        $server{queue} = length $server{data} unless $server{mode} eq 'echo';
+        $server{queue} = length $server{data} unless sends_back();
         send_queue();
         }
     elsif( $type == SSH2_MSG_CHANNEL_CLOSE ) {
         $server{closed} = 1;
         }
     }
+
+sub sends_back { $server{mode} =~ /^(?:echo|stderr)$/ }
 
 sub window_used_up {
     if( $server{mode} eq 'stop' ) {
@@ -229,7 +250,11 @@ sub window_used_up {
 sub send_queue {
     my $data = substr $server{queue}, 0, $server{client_window}, '';
     $server{client_window} -= length $data;
-    reply( SSH2_MSG_CHANNEL_DATA, 'NN/a*', $server{id}, $data ) if length $data;
+    if( length $data ) {
+        $server{mode} eq 'stderr'
+            ? reply( SSH2_MSG_CHANNEL_EXTENDED_DATA, 'N2N/a*', $server{id}, 1, $data )
+            : reply( SSH2_MSG_CHANNEL_DATA, 'NN/a*', $server{id}, $data );
+        }
     finish(0) if $server{eof} and !length $server{queue} and !$server{eof_sent};
     }
 

@@ -143,8 +143,7 @@ sub process_buffers {
             else {
                 #warn "No handler for '$buf' buffer set up";
             }
-            $c->{local_consumed} += $c->{$buf}->length
-                if $buf eq "output";
+            $c->{local_consumed} += $c->{$buf}->length;
             $c->{$buf}->empty;
         }
     }
