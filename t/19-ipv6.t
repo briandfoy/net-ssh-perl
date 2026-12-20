@@ -60,8 +60,10 @@ my($server6, $port6) = listen_on('::1');
 # higher ports than these, so nothing else gets the same one by chance.
 my($server4, $port4);
 for my $port ( 9500 .. 9999 ) {
-    next if $server6 and !listen_on( '::1', $port );
-    ( $server4, $port4 ) = listen_on( '127.0.0.1', $port ) and last;
+    # Get this one first, so another copy of this test can't be using the port
+    ( $server4, $port4 ) = listen_on( '127.0.0.1', $port ) or next;
+    last if !$server6 or listen_on( '::1', $port );
+    undef $server4;
     }
 die "Can't find a port to use\n" unless $server4;
 
