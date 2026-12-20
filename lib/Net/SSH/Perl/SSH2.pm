@@ -311,6 +311,7 @@ sub _make_input_channel_req {
 sub cmd {
     my $ssh = shift;
     my($cmd, $stdin) = @_;
+    $ssh->_warn_unless_encoded($cmd, $stdin);
     my $cmgr = $ssh->channel_mgr;
     my $channel = $ssh->_session_channel;
     $channel->open;
@@ -466,6 +467,7 @@ sub shell {
 sub open2 {
     my $ssh = shift;
     my($cmd) = @_;
+    $ssh->_warn_unless_encoded($cmd);
 
     require Net::SSH::Perl::Handle::SSH2;
 

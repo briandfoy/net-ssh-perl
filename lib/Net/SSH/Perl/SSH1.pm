@@ -261,6 +261,7 @@ sub cmd {
     my $ssh = shift;
     my $cmd = shift;
     my $stdin = shift;
+    $ssh->_warn_unless_encoded($cmd, $stdin);
 
     $ssh->_setup_connection;
 
@@ -332,6 +333,7 @@ sub shell {
 sub open2 {
     my $ssh = shift;
     my($cmd) = @_;
+    $ssh->_warn_unless_encoded($cmd);
 
     require Net::SSH::Perl::Handle::SSH1;
 

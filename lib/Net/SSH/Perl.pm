@@ -18,7 +18,7 @@ use Socket qw(IPPROTO_TCP TCP_NODELAY AI_PASSIVE getaddrinfo);
 use IO::Socket;
 use Fcntl;
 use Symbol;
-use Carp qw( croak );
+use Carp qw( carp croak );
 use File::Spec::Functions qw( catfile );
 use Sys::Hostname;
 eval {
@@ -425,6 +425,16 @@ sub _login { }
 
 sub cmd { }
 sub shell { }
+
+# We can't be sure that a string isn't encoded, but there are two good signs.
+# Perl marked it as Unicode, which breaks some of the ciphers, or it isn't
+# valid UTF-8. The input can be any binary data, so only the first one counts.
+sub _warn_unless_encoded {
+    my($ssh, $cmd, $stdin) = @_;
+    carp "argument does not look like encoded byte data"
+        if defined $cmd && (utf8::is_utf8($cmd) || !utf8::decode(my $copy = $cmd))
+            or defined $stdin && utf8::is_utf8($stdin);
+    }
 
 sub incoming_data {
     my $ssh = shift;
@@ -901,6 +911,19 @@ will prevent the shell channel from being opened (SSH2 only).
 Runs the command I<$cmd> on the remote server and returns
 the I<stdout>, I<stderr>, and exit status of that
 command.
+
+I<$cmd> must already be encoded as UTF-8. Strings from anything that
+decodes text for you, such as an XML or JSON parser, aren't. They have
+Unicode characters, even if they look like ASCII, so encode them first:
+
+    use Encode qw( encode );
+    my($out, $err, $exit) = $ssh->cmd( encode( 'UTF-8', $cmd ) );
+
+Otherwise, the server might get the wrong characters or close the
+connection. I<cmd> and I<open2> warn you if the string doesn't look like
+it's encoded, but they can't always tell. Don't encode a string that's
+already UTF-8, such as one from the command line on most systems. The
+same goes for any text in I<$stdin>, but leave binary data as it is.
 
 If I<$stdin> is provided, it's supplied to the remote command
 I<$cmd> on standard input. Otherwise, the command gets your program's
