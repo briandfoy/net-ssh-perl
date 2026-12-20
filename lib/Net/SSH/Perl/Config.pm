@@ -128,27 +128,33 @@ sub _protocol {
     }
 }
 
+# Find what matches a list of names, which can have wildcards. These are
+# in the same order as the names, with only one of each.
+sub _matching {
+    my($names, @list) = @_;
+    $names =~ s/\s+\z//;
+    my %seen;
+    return grep { !$seen{$_}++ } map {
+        ( my $pattern = quotemeta ) =~ s/\\([*?])/$1 eq '*' ? '.*' : '.'/ge;
+        grep { /^$pattern\z/ } @list;
+        } split /,/, $names;
+    }
+
 sub _set_str {
     my($cfg, $key, $value) = @_;
     return if exists $cfg->{o}{ $DIRECTIVES{$key}[1] };
     if ($value =~ s/^-//) {
-        my @list;
-        $value =~ s/\*/\.\*/g;
         my $defaults = $DIRECTIVES{$key}[2] or return;
-        foreach (split(',', $defaults)) {
-            next if /^$value$/;
-            push @list, $_;
-        }
-        $value = join(',',@list);
+        my @defaults = split /,/, $defaults;
+        my %remove = map { $_ => 1 } _matching($value, @defaults);
+        $value = join ',', grep { !$remove{$_} } @defaults;
     }
     elsif ($value =~ s/^\+//) {
-        my @list;
-        $value =~ s/\*/\.\*/g;
         my $all = $DIRECTIVES{$key}[3] or return;
-        foreach (split(',', $all)) {
-            push @list, $_ if /^$value$/;
-        }
-        $value = join(',', $DIRECTIVES{$key}[2], @list);
+        my @defaults = split /,/, $DIRECTIVES{$key}[2];
+        my %default = map { $_ => 1 } @defaults;
+        $value = join ',', @defaults,
+            grep { !$default{$_} } _matching($value, split /,/, $all);
     }
     $cfg->{o}{ $DIRECTIVES{$key}[1] } = $value;
 }
