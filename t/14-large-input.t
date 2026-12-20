@@ -50,6 +50,8 @@ The server does one of these things when the window is used up:
 =item * waits for a whole message of 100,000 bytes, then sends it back,
 like SFTP
 
+=item * asks a question, and ends the command when it has the answer
+
 =item * closes the channel, like a command that doesn't read all of its
 input. The client can't send anything else on that channel, since a real
 server ends the connection if it does.
@@ -57,6 +59,15 @@ server ends the connection if it does.
 =item * closes the connection
 
 =back
+
+=head2 Input from STDIN
+
+If C<cmd> has no input of its own, the command gets what's on STDIN. The
+module didn't tell the server when STDIN ended, so a command that reads
+all of its input, such as C<cat>, never finished.
+
+The end of STDIN isn't the end of the input for C<open2>, or if there's a
+handler for the output, since the handler can answer a question.
 
 =head2 Output on STDERR
 
@@ -167,6 +178,42 @@ subtest 'open2, reading before closing' => sub {
     is "@{ $server{errors} }", '', 'the client follows the rules';
     };
 
+subtest 'cmd, the input comes from STDIN' => sub {
+    my $data = data(100_000);
+    my $ssh = connection('read');
+    syswrite $idle_too, $data;
+    close $idle_too;
+    my($out) = eval { $ssh->cmd('command') };
+    is $@, '', 'cmd lives';
+    ok $server{data} eq $data, 'all of the data arrives';
+    is $out, length $data, 'the output comes back';
+    check_server();
+    };
+
+subtest 'cmd, a handler sends input after STDIN ends' => sub {
+    my $ssh = connection('prompt');
+    close $idle_too;
+    $ssh->register_handler( stdout => sub { $_[0]->send_data('the answer') } );
+    eval { $ssh->cmd('command') };
+    is $@, '', 'cmd lives';
+    is $server{data}, 'the answer', 'the answer arrives';
+    is "@{ $server{errors} }", '', 'the client follows the rules';
+    };
+
+subtest 'open2, sending input after STDIN ends' => sub {
+    my $data = data(100_000);
+    my $ssh = connection('read');
+    close $idle_too;
+    eval {
+        my($read, $write) = $ssh->open2('command');
+        print {$write} $data;
+        close $write;
+        };
+    is $@, '', 'open2 lives';
+    ok $server{data} eq $data, 'all of the data arrives';
+    check_server();
+    };
+
 done_testing;
 
 sub data { substr join( '', map { "$_ " } 1 .. $_[0] / 5 ), 0, $_[0] }
@@ -185,7 +232,7 @@ sub connection {
         socketpair ${ $_->[0] }, ${ $_->[1] }, AF_UNIX, SOCK_STREAM, PF_UNSPEC
             or die "Can't make a pair of sockets: $!";
         }
-    for my $socket ( $client, $server ) {
+    for my $socket ( $client, $server, $idle, $idle_too ) {
         setsockopt $socket, SOL_SOCKET, $_, 262_144 for SO_SNDBUF, SO_RCVBUF;
         }
 
@@ -224,15 +271,19 @@ sub receive {
     if( $type == SSH2_MSG_CHANNEL_REQUEST ) {
         $packet->get_str;
         reply( SSH2_MSG_CHANNEL_SUCCESS, 'N', $server{id} ) if $packet->get_int8;
+        $server{queue} = 'question?' if $server{mode} eq 'prompt';
+        send_queue();
         }
     elsif( $type == SSH2_MSG_CHANNEL_DATA ) {
         my $data = $packet->get_str;
         push @{ $server{errors} }, 'sent no data' unless length $data;
+        push @{ $server{errors} }, 'sent data after EOF' if $server{eof};
         $server{data}   .= $data;
         $server{queue}  .= $data if sends_back();
         $server{queue}   = $server{data} if $server{mode} eq 'whole' and length $server{data} == 100_000;
         $server{window} -= length $data;
         push @{ $server{errors} }, 'sent more than the window' if $server{window} < 0;
+        finish(0) if $server{mode} eq 'prompt';
         send_queue();
         window_used_up() if $server{window} <= 0;
         }

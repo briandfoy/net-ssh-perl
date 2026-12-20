@@ -160,6 +160,11 @@ sub process_buffers {
         elsif (defined $len || !($!{EAGAIN} || $!{EINTR})) {
             # It's always ready at the end of the file, so stop watching it
             delete $c->{rfd};
+            if ($c->{only_rfd}) {
+                $c->{istate} = CHAN_INPUT_WAIT_DRAIN;
+                $c->send_eof;
+                $c->{istate} = CHAN_INPUT_CLOSED;
+            }
         }
     }
 }

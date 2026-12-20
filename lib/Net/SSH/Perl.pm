@@ -844,7 +844,10 @@ the I<stdout>, I<stderr>, and exit status of that
 command.
 
 If I<$stdin> is provided, it's supplied to the remote command
-I<$cmd> on standard input.
+I<$cmd> on standard input. Otherwise, the command gets your program's
+STDIN. In SSH-2, the command's input ends when your STDIN does, unless
+you've used I<register_handler> for I<stdout> or I<stderr>, since the
+handler might send more input.
 
 NOTE: the SSH-1 protocol does not support running multiple commands
 per connection, unless those commands are chained together so that

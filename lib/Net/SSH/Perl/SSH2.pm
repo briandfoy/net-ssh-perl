@@ -386,6 +386,8 @@ sub cmd {
         _make_input_channel_req(\$exit));
 
     my $h = $ssh->{client_handlers};
+    # All of the input is from STDIN, unless a handler might send some
+    $channel->{only_rfd} = !defined $stdin && !$h->{stdout} && !$h->{stderr};
     my($stdout, $stderr);
     if (my $r = $h->{stdout}) {
         $channel->register_handler("_output_buffer",
