@@ -17,13 +17,13 @@ plan tests => 2;
 my $server = IO::Socket::INET->new( Listen => 1, LocalAddr => '127.0.0.1' )
     or die "Can't listen: $@";
 
-defined( my $pid = fork ) or die "Can't fork: $!";
+my $pid = fork // die "Can't fork: $!";
 if ( !$pid ) {
     my $client = $server->accept;
     print $client "SSH-2.0-test\r\n";
     my $banner = <$client>;
     exit;
-}
+    }
 
 {
     no warnings 'redefine';
@@ -32,16 +32,16 @@ if ( !$pid ) {
         my $sock = $create->(@_);
         bless *{$sock}{IO}, 'Local::EmptyHandle';   # has no blocking()
         $sock;
-    };
-}
+        };
+    }
 
 my $ssh = eval {
     Net::SSH::Perl->new( '127.0.0.1',
         port        => $server->sockport,
         protocol    => 2,
         user_config => '/dev/null' );
-};
-is( $@, '', 'connects when the handle class has no blocking()' );
-ok( $ssh && !IO::Handle::blocking( $ssh->sock ), 'socket is non-blocking' );
+    };
+is $@, '', 'connects when the handle class has no blocking()';
+ok $ssh && !IO::Handle::blocking( $ssh->sock ), 'socket is non-blocking';
 
 waitpid $pid, 0;
