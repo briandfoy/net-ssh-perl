@@ -215,7 +215,7 @@ sub choose_conf {
 sub choose_kex {
     my $kex = shift;
     my $name = _get_match(@_);
-    croak "No kex algorithm" unless $name;
+    _no_match('kex algorithm', 'KexAlgorithms', KEX_ALL_KEX, @_) unless $name;
     $kex->{algorithm} = $name;
     my %kexmap = (
         &KEX_CURVE25519_SHA256 => 'C25519',
@@ -250,8 +250,7 @@ sub choose_ciph {
     my $kex = shift;
     my $mode = shift;
     my $name = _get_match(@_);
-    croak "No matching cipher found: client ", $_[0], " server ", $_[1]
-        unless $name;
+    _no_match('cipher', 'Ciphers', KEX_ALL_ENCRYPT, @_) unless $name;
     $kex->{ciph_name}[$mode] = $name;
     $kex->{ciph}[$mode] = Net::SSH::Perl::Cipher->new($name);
 }
@@ -260,8 +259,7 @@ sub choose_mac {
     my $kex = shift;
     my $mode = shift;
     my $name = _get_match(@_);
-    croak "No matching mac found: client ", $_[0], " server ", $_[1]
-        unless $name;
+    _no_match('mac', 'MACs', KEX_ALL_MAC, @_) unless $name;
     $kex->{mac_name}[$mode] = $name;
     my $mac = $kex->{mac}[$mode] = Net::SSH::Perl::Mac->new($name);
     $mac->key_len(
@@ -285,6 +283,20 @@ sub _get_match {
         return $cp if $sprop{$cp};
     }
 }
+
+# Nothing in the client's list matched, so anything that both the module
+# and the server support is turned off
+sub _no_match {
+    my($what, $option, $all, $client, $server) = @_;
+    my $message = "No matching $what found: client $client server $server";
+    my %server = map { $_ => 1 } split /,/, $server;
+    if (my @off = grep { $server{$_} } split /,/, $all) {
+        $message .= '. The server has some that are turned off in this module.'
+            . ' To turn one on, use one of these options: '
+            . join ', ', map { qq("$option +$_") } @off;
+        }
+    croak $message;
+    }
 
 1;
 __END__
