@@ -126,6 +126,7 @@ t/08-blocking.t
 t/09-write-private.t
 t/10-openssh-keys.t
 t/11-agent-keys.t
+t/12-pty-size.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t
