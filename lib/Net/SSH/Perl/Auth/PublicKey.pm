@@ -62,6 +62,9 @@ sub _auth_agent {
         unless $iter = $auth->{_identity_iter};
     my($key, $comment) = $iter->();
     return unless $key;
+    # An RSA key needs the server's list to choose its signature algorithm
+    $key = Net::SSH::Perl::Key->new_from_blob($key->as_blob, undef,
+        $auth->{ssh}{'server-sig-algs'});
     $auth->{ssh}->debug("Publickey: testing agent key '$comment'");
     $auth->_test_pubkey($key, \&agent_sign);
 }

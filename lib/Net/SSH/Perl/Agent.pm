@@ -8,6 +8,12 @@ use Net::SSH::Perl::Constants qw( :agent SSH_COM_AGENT2_FAILURE );
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Key;
 
+# Without a flag, the agent signs with SHA-1 for an RSA key
+my %sign_flags = (
+    'rsa-sha2-256' => 2,
+    'rsa-sha2-512' => 4,
+    );
+
 sub new {
     my $class = shift;
     my $agent = bless {}, $class;
@@ -127,7 +133,7 @@ sub sign {
     $r->put_int8(SSH2_AGENTC_SIGN_REQUEST);
     $r->put_str($blob);
     $r->put_str($data);
-    $r->put_int32(0);
+    $r->put_int32( $sign_flags{ $key->ssh_name } || 0 );
 
     my $reply = $agent->request($r);
     my $type = $reply->get_int8;
