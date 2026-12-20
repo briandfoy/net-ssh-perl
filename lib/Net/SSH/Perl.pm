@@ -1108,7 +1108,7 @@ mentioned above between SSH-1 and SSH-2.
 
 I<new>, I<login> and I<cmd> die if something goes wrong, such as when
 they can't connect or the server refuses the login. Use I<eval> to handle
-that yourself:
+that yourself. This works with any version of perl:
 
     my($out, $err, $exit);
     eval {
@@ -1116,14 +1116,32 @@ that yourself:
         $ssh->login($user, $pass);
         ($out, $err, $exit) = $ssh->cmd($cmd);
         1;
-    } or die "Can't run $cmd on $host: $@";
+    } or do {
+        die "Can't run $cmd on $host: $@";
+    };
+
+With perl 5.34 or later, you can use I<try> and I<catch> instead:
+
+    use feature qw( try );
+    no warnings qw( experimental::try );    # only before perl 5.40
+
+    my($out, $err, $exit);
+    try {
+        my $ssh = Net::SSH::Perl->new($host);
+        $ssh->login($user, $pass);
+        ($out, $err, $exit) = $ssh->cmd($cmd);
+    }
+    catch ($error) {
+        die "Can't run $cmd on $host: $error";
+    }
+
+It's not an error for I<cmd> if the command fails, so check I<$exit> too:
 
     if (!defined $exit) { warn "$cmd didn't finish\n" }
     elsif ($exit)       { warn "$cmd failed with exit status $exit\n" }
 
-It's not an error for I<cmd> if the command fails, so check I<$exit> too.
-It's undefined if a signal stopped the command, or if the connection
-closed before the command finished.
+I<$exit> is undefined if a signal stopped the command, or if the
+connection closed before the command finished.
 
 With the SSH-1 protocol, I<login> only saves the username and password.
 I<cmd> is what logs in, so that's where it dies if the server refuses.
