@@ -50,7 +50,9 @@ packet with the reason first.
 =cut
 
 my %type = ( 1 => SSH_CMSG_STDIN_DATA, 2 => SSH2_MSG_CHANNEL_DATA );
-my @data = ( join( '', map { "$_ " } 1 .. 30_000 ), 'the next packet' );
+# Windows takes several packets before its socket is full
+my $count = $^O eq 'MSWin32' ? 30 : 1;
+my @data = ( ( join '', map { "$_ " } 1 .. 30_000 ) x $count, 'the next packet' );
 
 my($client, $server, $received, $waits);
 
