@@ -58,7 +58,7 @@ my %SSH_PREREQ = (
 
     2 => {
         'CryptX'            => '0.081',
-        'Crypt::Curve25519' => '0.05',
+        'Crypt::Curve25519' => '0.07',
     },
 );
 

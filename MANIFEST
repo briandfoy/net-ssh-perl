@@ -137,6 +137,7 @@ t/19-ipv6.t
 t/20-connect-timeout.t
 t/21-one-session.t
 t/22-encoded-commands.t
+t/23-kex-load-error.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t

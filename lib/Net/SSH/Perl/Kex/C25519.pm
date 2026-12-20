@@ -10,9 +10,9 @@ use Carp qw( croak );
 use Crypt::Digest::SHA256 qw( sha256 );
 use Scalar::Util qw(weaken);
 use Crypt::PRNG qw( random_bytes );
-use Crypt::Curve25519 qw( curve25519_secret_key
-                          curve25519_public_key
-                          curve25519_shared_secret );
+use Crypt::Curve25519 0.07 qw( curve25519_secret_key
+                               curve25519_public_key
+                               curve25519_shared_secret );
 
 use base qw( Net::SSH::Perl::Kex );
 

@@ -231,7 +231,8 @@ sub choose_kex {
     );
     if (my $pkg = $kexmap{$name}) {
         $kex->{ssh}->debug("Using $name for key exchange");
-        eval "use Net::SSH::Perl::Kex::$pkg";
+        eval "use Net::SSH::Perl::Kex::$pkg; 1"
+            or die "Can't use $name for key exchange: $@";
         $kex->{class_name} = __PACKAGE__ . '::' . $pkg;
     } else {
         croak "Bad kex algorithm $name";
