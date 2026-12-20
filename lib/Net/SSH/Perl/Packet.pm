@@ -16,6 +16,7 @@ use Net::SSH::Perl::Constants qw(
     SSH2_MSG_DISCONNECT
     SSH2_MSG_DEBUG
     SSH2_MSG_IGNORE
+    SSH2_MSG_UNIMPLEMENTED
     MAX_PACKET_SIZE );
 use Net::SSH::Perl::Buffer;
 
@@ -43,6 +44,7 @@ sub read {
 
     while (1) {
         if (my $packet = $class->read_poll($ssh)) {
+            next if $packet->_answer_unknown;
             return $packet;
         }
         $ssh->_wait_for_server;
@@ -60,6 +62,25 @@ sub read {
         $ssh->incoming_data->append($buf);
     }
 }
+
+# The types of messages that SSH2 defines (RFC 4250, section 4.1)
+my %defined = map { $_ => 1 } 1 .. 7, 20 .. 21, 30 .. 53, 60 .. 82, 90 .. 100;
+
+# Answer a message that SSH2 doesn't define, so the caller can ignore it
+# (RFC 4253, section 11.4). Don't do that before the first key exchange is
+# done: nothing is encrypted yet, so the message could be from anyone.
+sub _answer_unknown {
+    my $packet = shift;
+    my $ssh = $packet->{ssh};
+    return if $ssh->protocol != PROTOCOL_SSH2 || !$ssh->kex;
+    return if $defined{ $packet->type };
+
+    $ssh->debug("Ignoring a message with the unknown type " . $packet->type);
+    my $answer = $ssh->packet_start(SSH2_MSG_UNIMPLEMENTED);
+    $answer->put_int32($ssh->{session}{seqnr_in} - 1);
+    $answer->send;
+    return 1;
+    }
 
 sub read_poll {
     my $class = shift;

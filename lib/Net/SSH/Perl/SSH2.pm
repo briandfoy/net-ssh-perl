@@ -540,7 +540,7 @@ sub client_loop {
             if (my $code = $h->{ $packet->type }) {
                 $code->($cmgr, $packet);
             }
-            else {
+            elsif (!$packet->_answer_unknown) {
                 $ssh->debug("Warning: ignore packet type " . $packet->type);
             }
         }
