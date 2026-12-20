@@ -57,6 +57,7 @@ sub write_private {
     my($key_file, $passphrase) = @_;
 
     my $pem = $key->{ecdsa}->export_key_pem('private', $passphrase) or return;
+    return $pem unless defined $key_file;
     open my $fh, '>', $key_file or croak "Can't write to $key_file: $!";
     print $fh $pem;
     close $fh or croak "Can't close $key_file: $!";
