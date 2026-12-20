@@ -122,6 +122,7 @@ t/05-cipher.t
 t/06-auth.t
 t/06-circular.t
 t/07-ed25519.t
+t/08-blocking.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t
