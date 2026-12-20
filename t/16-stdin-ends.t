@@ -31,6 +31,12 @@ This test doesn't need a server. It replaces the part that waits, so it
 knows when the module has nothing to do. Only then does the command end.
 If STDIN is ready too many times first, the test dies.
 
+L<https://github.com/briandfoy/net-ssh-perl/issues/19>
+
+On Windows, the system can wait only for sockets. SSH1 waited for STDIN
+too, so it never noticed anything from the server, and hung. The test
+with an empty file checks for that.
+
 =cut
 
 my($client, $server, $ssh, $stdin_ready, $finish);
@@ -62,7 +68,7 @@ for my $protocol ( 1, 2 ) {
         my $name = length $input ? 'a short file' : 'an empty file';
         subtest "SSH$protocol, STDIN is $name" => sub {
             plan skip_all => "Windows can't use STDIN for this"
-                if $^O eq 'MSWin32' and $protocol == 1 || length $input;
+                if $^O eq 'MSWin32' and length $input;
             connection($protocol) or return;
 
             open my $old, '<&', \*STDIN or die "Can't save STDIN: $!";

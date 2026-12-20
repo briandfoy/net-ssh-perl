@@ -369,7 +369,8 @@ sub _start_interactive {
 
     my $s = IO::Select->new;
     $s->add($ssh->{session}{sock});
-    $s->add(\*STDIN) unless $sent_stdin;
+    # Windows can wait only for sockets
+    $s->add(\*STDIN) unless $sent_stdin || $^O eq 'MSWin32';
 
     CLOOP:
     $ssh->{_cl_quit_pending} = 0;
