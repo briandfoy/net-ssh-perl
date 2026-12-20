@@ -54,8 +54,16 @@ my $real_lookup = \&Socket::getaddrinfo;
         };
     }
 
-my($server4, $port4) = listen_on('127.0.0.1');
 my($server6, $port6) = listen_on('::1');
+
+# Nothing should answer on IPv6 at the IPv4 server's port. Systems pick
+# higher ports than these, so nothing else gets the same one by chance.
+my($server4, $port4);
+for my $port ( 9500 .. 9999 ) {
+    next if $server6 and !listen_on( '::1', $port );
+    ( $server4, $port4 ) = listen_on( '127.0.0.1', $port ) and last;
+    }
+die "Can't find a port to use\n" unless $server4;
 
 subtest 'IPv4 still works' => sub {
     is peer( '127.0.0.1', $port4 ), '127.0.0.1', 'an address';
@@ -122,13 +130,13 @@ sub peer {
     }
 
 sub listen_on {
-    my $ip = shift;
-    my($err, $address) = getaddrinfo( $ip, 0,
+    my($ip, $port) = @_;
+    my($err, $address) = getaddrinfo( $ip, $port || 0,
         { socktype => SOCK_STREAM, flags => AI_NUMERICHOST } );
     return if $err;
     socket my $server, $address->{family}, SOCK_STREAM, getprotobyname('tcp') or return;
     bind $server, $address->{addr} or return;
     listen $server, 5 or return;
-    my($name_err, undef, $port) = getnameinfo( getsockname $server, NI_NUMERICHOST );
+    ( undef, undef, $port ) = getnameinfo( getsockname $server, NI_NUMERICHOST );
     ( $server, $port );
     }
