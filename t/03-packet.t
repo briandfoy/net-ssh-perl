@@ -93,7 +93,11 @@ $ssh->{session}{sock} = $fh;
     use Carp qw/croak/;
 
     sub TIEHANDLE { bless { buf => "", offset => 0 }, shift; }
-    sub WRITE { $_[0]->{buf} .= $_[1] }
+    sub WRITE {
+        my($self, $data, $len, $offset) = @_;
+        $self->{buf} .= substr $data, $offset || 0, $len;
+        $len;
+        }
     # This needs to be reasonably high in order to avoid interfering
     # with real handles that might be open.  With Test::More in use
     # (which dups some handles), we're likely to have as many as 8

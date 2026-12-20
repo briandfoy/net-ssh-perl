@@ -321,7 +321,7 @@ sub send_ssh1 {
     $output->put_chars($data);
 
     my $sock = $ssh->sock;
-    syswrite $sock, $output->bytes, $output->length;
+    _write($sock, $output->bytes);
 }
 
 sub send_ssh2 {
@@ -373,8 +373,26 @@ sub send_ssh2 {
     $ssh->{session}{seqnr_out}++;
 
     my $sock = $ssh->sock;
-    syswrite $sock, $output->bytes, $output->length;
+    _write($sock, $output->bytes);
 }
+
+# The socket can take only part of the packet, or none of it
+sub _write {
+    my($sock, $data) = @_;
+    my $sent = 0;
+    while ($sent < length $data) {
+        my $len = syswrite $sock, $data, length($data) - $sent, $sent;
+        if (defined $len) {
+            $sent += $len;
+            }
+        elsif ($! == EAGAIN || $! == EWOULDBLOCK || $! == EINTR) {
+            IO::Select->new($sock)->can_write;
+            }
+        else {
+            croak "Write to socket failed: $!";
+            }
+        }
+    }
 
 sub type {
     my $pack = shift;

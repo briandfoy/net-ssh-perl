@@ -59,7 +59,7 @@ sub _disconnect {
     my $ssh = shift;
     my $packet = $ssh->packet_start(SSH_MSG_DISCONNECT);
     $packet->put_str("@_") if @_;
-    $packet->send;
+    eval { $packet->send };    # the connection might already be closed
     $ssh->{session} = {};
     for my $key (qw( _cmd_stdout _cmd_stderr _cmd_exit )) {
         $ssh->{$key} = "";
