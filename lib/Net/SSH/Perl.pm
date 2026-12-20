@@ -362,10 +362,9 @@ sub debug {
 sub login {
     my $ssh = shift;
     my($user, $pass) = @_;
-    if (!defined $ssh->{config}->get('user')) {
-        $ssh->{config}->set('user',
-            defined $user ? $user : _current_user());
-    }
+    $user = _current_user()
+        unless defined $user || defined $ssh->{config}->get('user');
+    $ssh->{config}->set('user', $user) if defined $user;
     if (!defined $pass && exists $CONFIG->{ssh_password}) {
         $pass = $CONFIG->{ssh_password};
     }
@@ -822,8 +821,10 @@ will remove all algorithms that end in -sha512 from the default list.
 Sets the username and password to be used when authenticating
 with the I<sshd> daemon. The username I<$user> is required for
 all authentication protocols (to identify yourself to the
-remote server), but if you don't supply it the username of the
-user executing the program is used.
+remote server). It overrides the I<User> in the constructor's
+I<options> and in the config files. If you don't supply it, that
+I<User> is used, or else the username of the user executing the
+program.
 
 The password I<$password> is needed only for password
 authentication (it's not used for passphrases on encrypted

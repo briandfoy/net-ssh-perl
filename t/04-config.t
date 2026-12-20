@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 25;
+use Test::More tests => 30;
 
 use vars qw( $CFG_FILE );
 
@@ -111,3 +111,23 @@ my $cfg3 = Net::SSH::Perl::Config->new("dummy");
     $ssh->login;
     is( $ssh->config->get('user'), 'bar', 'user is "bar" after ->login' );
 }
+
+{
+    ## The user we pass to login overrides the one in the config file.
+    ## https://github.com/briandfoy/net-ssh-perl/issues/7
+    my $ssh = Net::SSH::Perl->new( 'with-user', user_config => $CFG_FILE, _test => 1 );
+    is( $ssh->config->get('user'), 'from-file', 'user is from the config file' );
+    $ssh->login;
+    is( $ssh->config->get('user'), 'from-file', 'login without a user keeps it' );
+    $ssh->login('from-login');
+    is( $ssh->config->get('user'), 'from-login', 'login with a user overrides it' );
+    $ssh->login;
+    is( $ssh->config->get('user'), 'from-login', 'login without a user keeps that one' );
+    }
+
+{
+    ## It also overrides the one we pass to the constructor.
+    my $ssh = Net::SSH::Perl->new( 'foo', options => [ "User bar" ], _test => 1 );
+    $ssh->login('from-login');
+    is( $ssh->config->get('user'), 'from-login', 'login with a user overrides the constructor' );
+    }
