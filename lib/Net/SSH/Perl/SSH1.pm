@@ -83,6 +83,7 @@ sub _login {
     my $user = $ssh->{config}->get('user');
     croak "No user defined" unless $user;
 
+    local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
     $ssh->debug("Waiting for server public key.");
     my $packet = Net::SSH::Perl::Packet->read_expect($ssh, SSH_SMSG_PUBLIC_KEY);
 
@@ -163,6 +164,7 @@ sub _login {
 
     Net::SSH::Perl::Packet->read_expect($ssh, SSH_SMSG_SUCCESS);
     $ssh->debug("Received encryption confirmation.");
+    $ssh->{_timeout} = undef;
 
     $packet = $ssh->packet_start(SSH_CMSG_USER);
     $packet->put_str($user);

@@ -16,6 +16,7 @@ use Carp qw( croak );
     Ciphers                 => [ \&_set_str, 'ciphers', KEX_DEFAULT_ENCRYPT, KEX_ALL_ENCRYPT ],
     Compression             => [ \&_set_yesno, 'compression' ],
     CompressionLevel        => [ \&_set_str, 'compression_level' ],
+    ConnectTimeout          => [ \&_set_time, 'connect_timeout' ],
     DSAAuthentication       => [ \&_set_yesno, 'auth_dsa' ],
     FingerprintHash         => [ \&_set_str, 'fingerprint_hash' ],
     GlobalKnownHostsFile    => [ \&_set_str, 'global_known_hosts' ],
@@ -42,6 +43,9 @@ use Carp qw( croak );
     UserKnownHostsFile      => [ \&_set_str, 'user_known_hosts' ],
 );
 
+# Either "Port 22" or "Port=22"
+my $DIRECTIVE_LINE = qr/^\s*([^\s=]+)(?:\s*=\s*|\s+)(.+)$/;
+
 sub new {
     my $class = shift;
     my $host  = shift;
@@ -66,7 +70,7 @@ sub read_config {
     open my $fh, '<', $conf_file or return;
     while (<$fh>) {
         next if !/\S/ || /^#/;
-        my($key, $args) = $_ =~ /^\s*(\S+)\s+(.+)$/;
+        my($key, $args) = $_ =~ $DIRECTIVE_LINE;
         next unless $key && $args;
         next unless $cfg->{_state}{host_matched} || $key eq "Host";
 
@@ -78,7 +82,7 @@ sub read_config {
 
 sub merge_directive {
     my($cfg, $line) = @_;
-    my($key, $args) = $line =~ /^\s*(\S+)\s+(.+)$/;
+    my($key, $args) = $line =~ $DIRECTIVE_LINE;
     return unless $key && $args;
 
     my $code = $DIRECTIVES{$key}[0] or return;
@@ -179,6 +183,23 @@ sub _set_yesno {
         warn "Configuration setting for '$key' must be 'yes' or 'no'";
     }
 }
+
+# Seconds, or a time such as 1m30s
+{
+    my %seconds = ( '' => 1, s => 1, m => 60, h => 3600, d => 86_400, w => 604_800 );
+
+    sub _set_time {
+        my($cfg, $key, $value) = @_;
+        return if exists $cfg->{o}{ $DIRECTIVES{$key}[1] };
+        unless ($value =~ /^(?:none|(?:\d+[smhdw]?)+)\s*$/i) {
+            warn "Configuration setting for '$key' must be a time, such as 30 or 1m30s\n";
+            return;
+            }
+        my $total = 0;
+        $total += $1 * $seconds{lc $2} while $value =~ /(\d+)([smhdw]?)/gi;
+        $cfg->{o}{ $DIRECTIVES{$key}[1] } = $total;
+        }
+    }
 
 sub AUTOLOAD {
     my $cfg = shift;

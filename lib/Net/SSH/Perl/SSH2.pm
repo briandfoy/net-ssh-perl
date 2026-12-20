@@ -267,8 +267,11 @@ sub login {
 sub _login {
     my $ssh = shift;
 
-    my $kex = Net::SSH::Perl::Kex->new($ssh);
-    $kex->exchange;
+    {
+        local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
+        my $kex = Net::SSH::Perl::Kex->new($ssh);
+        $kex->exchange;
+        }
 
     my $amgr = Net::SSH::Perl::AuthMgr->new($ssh);
     $amgr->authenticate;

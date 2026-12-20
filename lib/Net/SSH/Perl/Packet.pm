@@ -45,8 +45,7 @@ sub read {
         if (my $packet = $class->read_poll($ssh)) {
             return $packet;
         }
-        my $s = IO::Select->new( $sock );
-        my @ready = $s->can_read;
+        $ssh->_wait_for_server;
         my $buf;
         my $len = sysread $sock, $buf, 8192;
         croak "Connection closed by remote host." if $len == 0;

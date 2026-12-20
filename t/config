@@ -10,3 +10,7 @@ Host dummy
 
 Host with-user
   User from-file
+
+Host=with-equals
+  Port = 2022
+  User=c=d

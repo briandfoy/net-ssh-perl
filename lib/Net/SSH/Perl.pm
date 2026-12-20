@@ -219,7 +219,7 @@ sub _connect {
             $err ||= $@;
             next;
             }
-        last if connect($sock, $address->{addr});
+        last if $ssh->_connect_socket($sock, $address->{addr});
         $err = $!;
         undef $sock;
         }
@@ -230,6 +230,13 @@ sub _connect {
     $ssh->{session}{sock} = $sock;
     $ssh->_exchange_identification;
 
+    _set_nonblocking($sock);
+
+    $ssh->debug("Connection established.");
+}
+
+sub _set_nonblocking {
+    my $sock = shift;
     if ($^O eq 'MSWin32') {
       my $nonblocking = 1;
       ioctl $sock, 0x8004667e, \\$nonblocking;
@@ -238,9 +245,37 @@ sub _connect {
       defined(IO::Handle::blocking($sock, 0))
           or die "Can't set socket non-blocking: $!";
     }
-
-    $ssh->debug("Connection established.");
 }
+
+# Like connect, but it gives up after ConnectTimeout
+sub _connect_socket {
+    my($ssh, $sock, $addr) = @_;
+    my $timeout = $ssh->{config}->get('connect_timeout')
+        or return connect($sock, $addr);
+
+    _set_nonblocking($sock);
+    return 1 if connect($sock, $addr);
+    return unless $!{EINPROGRESS} || $!{EWOULDBLOCK};
+
+    my $found;
+    do {
+        vec(my $write = '', fileno $sock, 1) = 1;
+        my $failed = $write;    # Windows uses this one for errors
+        $found = select undef, $write, $failed, $timeout;
+        } while $found < 0 && $!{EINTR};
+    return if $found < 0;
+    $! = $found ? unpack('i', getsockopt($sock, SOL_SOCKET, SO_ERROR)) : Errno::ETIMEDOUT();
+    $! == 0;
+    }
+
+# Wait until there's something to read from the server. During the
+# connection and the key exchange, _timeout is the ConnectTimeout.
+sub _wait_for_server {
+    my $ssh = shift;
+    vec(my $read = '', fileno $ssh->sock, 1) = 1;
+    my $found = select $read, undef, undef, $ssh->{_timeout};
+    croak "Timed out waiting for $ssh->{host}" if $found == 0;
+    }
 
 sub _create_socket {
     my $ssh = shift;
@@ -292,8 +327,7 @@ sub _read_version_line {
     my $sock = $ssh->{session}{sock};
     my $line;
     for(;;) {
-        my $s = IO::Select->new($sock);
-        my @ready = $s->can_read;
+        $ssh->_wait_for_server;
         my $buf;
         my $len = sysread($sock, $buf, 1);
         unless(defined($len)) {
@@ -325,6 +359,7 @@ sub sock { $_[0]->{session}{sock} }
 sub _exchange_identification {
     my $ssh = shift;
     my $sock = $ssh->{session}{sock};
+    local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
     my $remote_id = $ssh->_read_version;
     ($ssh->{server_version_string} = $remote_id) =~ s/\cM?\n$//;
     my($remote_major, $remote_minor, $remote_version) = $remote_id =~
@@ -774,6 +809,8 @@ directives in the format used in the config file. For example:
     my $ssh = Net::SSH::Perl->new("host", options => [
         "BatchMode yes", "RhostsAuthentication no" ]);
 
+As in the config file, you can write C<BatchMode=yes> instead.
+
 Available options are:
 
     BindAddress
@@ -785,6 +822,7 @@ Available options are:
     Ciphers*
     Compression
     CompressionLevel
+    ConnectTimeout
     DSAAuthentication
     FingerprintHash
     GlobalKnownHostsFile
@@ -828,6 +866,11 @@ While:
     KexAlgorithms -*-sha512
 
 will remove all algorithms that end in -sha512 from the default list.
+
+I<ConnectTimeout> is a time, such as C<30> (seconds) or C<1m30s>. It's how
+long to wait for the server each time, while connecting and exchanging
+keys, before dying. There's no limit by default, or if it's C<none>. It
+doesn't limit how long a command can run.
 
 =back
 

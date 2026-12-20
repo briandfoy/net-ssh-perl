@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 30;
+use Test::More tests => 38;
 
 use vars qw( $CFG_FILE );
 
@@ -130,4 +130,22 @@ my $cfg3 = Net::SSH::Perl::Config->new("dummy");
     my $ssh = Net::SSH::Perl->new( 'foo', options => [ "User bar" ], _test => 1 );
     $ssh->login('from-login');
     is( $ssh->config->get('user'), 'from-login', 'login with a user overrides the constructor' );
+    }
+
+{
+    ## Like OpenSSH, take an equals sign between the name and the value.
+    ## https://github.com/briandfoy/net-ssh-perl/issues/70
+    for my $option ( 'ConnectTimeout=5', 'ConnectTimeout = 5', 'ConnectTimeout =5', 'ConnectTimeout 5' ) {
+        my $ssh = Net::SSH::Perl->new( 'foo', options => [$option], _test => 1 );
+        is( $ssh->config->get('connect_timeout'), 5, "set the timeout with '$option'" );
+        }
+
+    my $ssh = Net::SSH::Perl->new( 'foo', options => ['User a=b'], _test => 1 );
+    is( $ssh->config->get('user'), 'a=b', 'an equals sign in the value stays there' );
+
+    my $cfg = Net::SSH::Perl::Config->new('with-equals');
+    $cfg->read_config($CFG_FILE);
+    is( $cfg->get('port'), 2022, 'port is from the config file' );
+    is( $cfg->get('user'), 'c=d', 'so is the user' );
+    is( $cfg->get('interactive'), undef, 'nothing is from the other hosts' );
     }
