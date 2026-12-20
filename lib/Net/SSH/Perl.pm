@@ -1146,6 +1146,20 @@ connection closed before the command finished.
 With the SSH-1 protocol, I<login> only saves the username and password.
 I<cmd> is what logs in, so that's where it dies if the server refuses.
 
+=head1 USING A PROXY
+
+To connect through a SOCKS proxy, use L<Net::SSH::Perl::Proxy>. It's a
+subclass of this module, and its I<new> takes one more argument:
+
+    use Net::SSH::Perl::Proxy;
+
+    my $ssh = Net::SSH::Perl::Proxy->new($host,
+        proxy => { host => 'proxyhost', port => 1080 } );
+
+It needs I<IO::Socket::Socks>, which isn't installed with this module.
+
+The I<ProxyCommand> setting from I<ssh> isn't supported.
+
 =head1 ADVANCED METHODS
 
 Your basic SSH needs will hopefully be met by the methods listed
