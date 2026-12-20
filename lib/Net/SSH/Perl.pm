@@ -163,6 +163,9 @@ sub _init {
     unless (defined $ssh->{config}->get('number_of_password_prompts')) {
         $ssh->{config}->set('number_of_password_prompts', 3);
     }
+    unless (defined $ssh->{config}->get('connect_timeout')) {
+        $ssh->{config}->set('connect_timeout', 30);
+    }
 }
 
 sub _proto_init { }
@@ -879,8 +882,8 @@ will remove all algorithms that end in -sha512 from the default list.
 
 I<ConnectTimeout> is a time, such as C<30> (seconds) or C<1m30s>. It's how
 long to wait for the server each time, while connecting and exchanging
-keys, before dying. There's no limit by default, or if it's C<none>. It
-doesn't limit how long a command can run.
+keys, before dying. The default is 30 seconds, and C<none> means that
+there's no limit. It doesn't limit how long a command can run.
 
 =back
 

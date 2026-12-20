@@ -4,6 +4,7 @@ use strict;
 use warnings;
 
 use File::Spec;
+use File::Temp;
 use IO::Handle;
 use Socket;
 use Test::More;
@@ -44,16 +45,25 @@ only the constructor's C<connect_timeout> allows, so the test is quick.
 my $too_long = 5;
 
 subtest 'the setting' => sub {
-    my %seconds = ( 5 => 5, '90s' => 90, '1m30s' => 90, '2H' => 7200, none => 0 );
+    my %seconds = ( 0 => 0, 5 => 5, '90s' => 90, '1m30s' => 90, '2H' => 7200, none => 0 );
     for my $value ( sort keys %seconds ) {
         my $ssh = Net::SSH::Perl->new( 'dummy', settings( options => [ "ConnectTimeout $value" ] ) );
         is $ssh->config->get('connect_timeout'), $seconds{$value}, "the time is $value";
         }
 
+    my $ssh = Net::SSH::Perl->new( 'dummy', settings() );
+    is $ssh->config->get('connect_timeout'), 30, 'the default';
+
+    my $file = File::Temp->new;
+    print {$file} "ConnectTimeout 0\n";
+    close $file or die "Can't write the config file: $!";
+    $ssh = Net::SSH::Perl->new( 'dummy', settings( user_config => $file->filename ) );
+    is $ssh->config->get('connect_timeout'), 0, 'the time is 0 in a config file';
+
     my $warning = '';
     local $SIG{__WARN__} = sub { $warning .= shift };
-    my $ssh = Net::SSH::Perl->new( 'dummy', settings( options => [ 'ConnectTimeout soon' ] ) );
-    is $ssh->config->get('connect_timeout'), undef, 'nothing, if it is not a time';
+    $ssh = Net::SSH::Perl->new( 'dummy', settings( options => [ 'ConnectTimeout soon' ] ) );
+    is $ssh->config->get('connect_timeout'), 30, 'the default, if it is not a time';
     like $warning, qr/ConnectTimeout/, 'there is a warning about that';
     };
 

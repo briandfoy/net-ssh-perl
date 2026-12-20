@@ -71,7 +71,7 @@ sub read_config {
     while (<$fh>) {
         next if !/\S/ || /^#/;
         my($key, $args) = $_ =~ $DIRECTIVE_LINE;
-        next unless $key && $args;
+        next unless $key && defined $args && length $args;
         next unless $cfg->{_state}{host_matched} || $key eq "Host";
 
         my $code = $DIRECTIVES{$key}[0] or next;
@@ -83,7 +83,7 @@ sub read_config {
 sub merge_directive {
     my($cfg, $line) = @_;
     my($key, $args) = $line =~ $DIRECTIVE_LINE;
-    return unless $key && $args;
+    return unless $key && defined $args && length $args;
 
     my $code = $DIRECTIVES{$key}[0] or return;
     $code->($cfg, $key, $args);
