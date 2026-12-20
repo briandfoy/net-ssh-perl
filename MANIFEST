@@ -124,6 +124,7 @@ t/06-circular.t
 t/07-ed25519.t
 t/08-blocking.t
 t/09-write-private.t
+t/10-openssh-keys.t
 t/11-agent-keys.t
 t/99-perlcritic.t
 t/99-pod.t

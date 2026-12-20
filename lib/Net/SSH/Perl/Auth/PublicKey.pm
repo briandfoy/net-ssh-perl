@@ -80,8 +80,9 @@ sub _auth_identity {
     my($key);
     $ssh->debug("Trying pubkey authentication with key file '$auth_file'");
 
-    $key = Net::SSH::Perl::Key->read_private_pem($auth_file, '',
-        \$ssh->{datafellows}, $ssh->{'server-sig-algs'});
+    $key = eval { Net::SSH::Perl::Key->read_private_pem($auth_file, '',
+        \$ssh->{datafellows}, $ssh->{'server-sig-algs'}) };
+    $ssh->debug("Can't read '$auth_file': $@") if $@;
     if (!$key) {
         my $passphrase = "";
         if ($ssh->config->get('interactive')) {
@@ -91,8 +92,9 @@ sub _auth_identity {
             $ssh->debug("Will not query passphrase for '$auth_file' in batch mode.");
         }
 
-        $key = Net::SSH::Perl::Key->read_private_pem($auth_file,
-            $passphrase, \$ssh->{datafellows});
+        $key = eval { Net::SSH::Perl::Key->read_private_pem($auth_file,
+            $passphrase, \$ssh->{datafellows}, $ssh->{'server-sig-algs'}) };
+        $ssh->debug("Can't read '$auth_file': $@") if $@;
         if (!$key) {
             $ssh->debug("Loading private key failed.");
             return 0;

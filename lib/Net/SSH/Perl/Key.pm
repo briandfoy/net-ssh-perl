@@ -106,12 +106,36 @@ sub read_private_pem {
     my($object) = $desc =~ /^-----?\s?BEGIN ([^\n\-]+)\s?-?----\s*$/;
     $object =~ s/\s*$//;
     my $rec = $OBJ_MAP{$object} or return;
-    $class = __PACKAGE__ . "::" . $rec->[0];
+    my $type = $object eq 'OPENSSH PRIVATE KEY'
+        ? _openssh_key_type($keyfile) : $rec->[0];
+    return unless $type;
+    $class = __PACKAGE__ . "::" . $type;
     eval "use $class;";
     die "Key class '$class' is unsupported: $@" if $@;
     my @args = $rec->[1] ? @{ $rec->[1] } : ();
     $class->read_private(@_, @args);
 }
+
+# Files in the OpenSSH format can have any type of key, so look inside
+sub _openssh_key_type {
+    my $keyfile = shift;
+    open my $fh, '<', $keyfile or return;
+    my $content = do { local $/; <$fh> };
+    close $fh or return;
+    my($base64) = $content =~ /^-----BEGIN [^\n]+\n(.+?)-----END /s or return;
+
+    my $magic = "openssh-key-v1\0";
+    my $buffer = Net::SSH::Perl::Buffer->new( MP => 'SSH2' );
+    $buffer->append( decode_b64($base64) );
+    return unless $buffer->bytes( 0, length $magic ) eq $magic;
+    $buffer->consume( length $magic );
+    $buffer->get_str for 1 .. 3;    # cipher, kdf, kdf options
+    $buffer->get_int32;             # number of keys
+
+    my $public = Net::SSH::Perl::Buffer->new( MP => 'SSH2' );
+    $public->append( $buffer->get_str );
+    $KEY_TYPES{ $public->get_str };
+    }
 
 sub init;
 sub extract_public;
