@@ -8,6 +8,7 @@ use Net::SSH::Perl::Constants qw( :msg2 :channels );
 
 use Carp qw( croak );
 use Scalar::Util qw(weaken);
+use Time::HiRes ();
 
 sub new {
     my $class = shift;
@@ -168,8 +169,29 @@ sub input_open_failure {
     my $msg = $packet->get_str;
     my $lang = $packet->get_str;
     $cmgr->{ssh}->debug("Channel open failure: $id: reason $reason: $msg");
+    return if $c->{ctype} eq 'session' && $cmgr->_retry_session($c);
     $cmgr->remove($id);
+    croak "The server refused to open a channel: $msg" if $c->{ctype} eq 'session';
 }
+
+# Some servers allow only one session at a time, and login's channel is it.
+# Close that one and ask again, for about 12 seconds. Its shell might take
+# a while to exit.
+sub _retry_session {
+    my($cmgr, $c) = @_;
+    return if ++$c->{open_tries} > 15;
+    my $login = $cmgr->{channels}[0];
+    if ($login && !($login->{flags} & CHAN_CLOSE_SENT)) {
+        $login->{istate} = CHAN_INPUT_CLOSED;
+        $login->{ostate} = CHAN_OUTPUT_CLOSED;
+        $login->send_close;
+        }
+    else {
+        Time::HiRes::sleep(0.1 * $c->{open_tries});
+        }
+    $c->open;
+    return 1;
+    }
 
 sub input_channel_request {
     my $cmgr = shift;

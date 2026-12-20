@@ -551,8 +551,8 @@ sub client_loop {
         $cmgr->prepare_channels($rb, $wb);
 
         #last unless $cmgr->any_open_channels;
-        my $oc = grep { defined } @{ $cmgr->{channels} };
-        last unless $oc > 1;
+        # Channel 0 is the one from login, which might be closed already
+        last unless grep { defined($_) && $_->{id} } @{ $cmgr->{channels} };
 
         my($rready, $wready) = $select_class->select($rb, $wb);
         unless (defined $rready or defined $wready) {

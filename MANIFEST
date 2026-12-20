@@ -135,6 +135,7 @@ t/17-perl-l.t
 t/18-port-in-use.t
 t/19-ipv6.t
 t/20-connect-timeout.t
+t/21-one-session.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t
