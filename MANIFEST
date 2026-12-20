@@ -141,6 +141,7 @@ t/23-kex-load-error.t
 t/24-host-key-types.t
 t/25-algorithm-lists.t
 t/26-known-hosts.t
+t/27-protocol-versions.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t

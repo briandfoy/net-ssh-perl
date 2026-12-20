@@ -370,16 +370,13 @@ sub _exchange_identification {
     $ssh->debug("Remote protocol version $remote_major.$remote_minor, remote software version $remote_version");
 
     my $proto = $ssh->config->get('protocol');
-    my($mismatch, $set_proto);
+    my $set_proto;
     if ($remote_major == 1) {
         if ($remote_minor == 99 && $proto & PROTOCOL_SSH2 &&
             !($proto & PROTOCOL_SSH1_PREFERRED)) {
             $set_proto = PROTOCOL_SSH2;
         }
-        elsif (!($proto & PROTOCOL_SSH1)) {
-            $mismatch = 1;
-        }
-        else {
+        elsif ($proto & PROTOCOL_SSH1) {
             $set_proto = PROTOCOL_SSH1;
         }
     }
@@ -388,7 +385,7 @@ sub _exchange_identification {
             $set_proto = PROTOCOL_SSH2;
         }
     }
-    if ($mismatch) {
+    unless (defined $set_proto) {
         croak sprintf "Protocol major versions differ: %d vs. %d",
             ($proto & PROTOCOL_SSH2) ? PROTOCOL_MAJOR_2 :
             PROTOCOL_MAJOR_1, $remote_major;
