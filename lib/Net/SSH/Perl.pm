@@ -14,7 +14,7 @@ use Errno;
 use vars qw( $VERSION $CONFIG $HOSTNAME );
 $CONFIG = {};
 
-use Socket qw(IPPROTO_TCP TCP_NODELAY);
+use Socket qw(IPPROTO_TCP TCP_NODELAY AI_PASSIVE getaddrinfo);
 use IO::Socket;
 use Fcntl;
 use Symbol;
@@ -201,19 +201,29 @@ sub issh {
 
 sub _connect {
     my $ssh = shift;
-    my $sock = $ssh->_create_socket;
-
-    my $raddr = inet_aton($ssh->{host});
-    croak "Net::SSH: Bad host name: $ssh->{host}"
-        unless defined $raddr;
     my $rport = $ssh->{config}->get('port') || 'ssh';
     if ($rport =~ /\D/) {
         my @serv = getservbyname(my $serv = $rport, 'tcp');
         $rport = $serv[2] || 22;
     }
     $ssh->debug("Connecting to $ssh->{host}, port $rport.");
-    connect($sock, sockaddr_in($rport, $raddr))
-        or die "Can't connect to $ssh->{host}, port $rport: $!";
+    my($err, @addresses) = getaddrinfo($ssh->{host}, $rport,
+        { socktype => SOCK_STREAM, protocol => IPPROTO_TCP });
+    croak "Net::SSH: Bad host name: $ssh->{host}" if $err;
+
+    # Use the first address that works, whether it's IPv4 or IPv6
+    my $sock;
+    for my $address (@addresses) {
+        $sock = eval { $ssh->_create_socket($address->{family}) };
+        unless ($sock) {
+            $err ||= $@;
+            next;
+            }
+        last if connect($sock, $address->{addr});
+        $err = $!;
+        undef $sock;
+        }
+    die "Can't connect to $ssh->{host}, port $rport: $err" unless $sock;
 
     select((select($sock), $|=1)[0]);
 
@@ -234,22 +244,27 @@ sub _connect {
 
 sub _create_socket {
     my $ssh = shift;
+    my $family = shift || AF_INET;
     my $sock = gensym;
 
     my ($p,$end,$delta) = (0,1,1); # normally we use whatever port we can get
           ($p,$end,$delta) = (1023,512,-1) if $ssh->{config}->get('privileged');
 
     # allow an explicit bind address
-    my $addr = $ssh->{config}->get('bind_address');
-    $addr = inet_aton($addr) if $addr;
-    ($p,$end,$delta) = (10000,65535,1) if $addr and not $p;
-    $addr ||= INADDR_ANY;
+    my $bind = $ssh->{config}->get('bind_address');
+    ($p,$end,$delta) = (10000,65535,1) if $bind and not $p;
+    my($err, $local) = getaddrinfo($bind || '', $p,
+        { family => $family, socktype => SOCK_STREAM, flags => AI_PASSIVE });
+    croak "Net::SSH: Can't use BindAddress $bind for this host" if $err and $bind;
+    croak "Net::SSH: Can't find a local address: $err" if $err;
+    my $sockaddr = $family == AF_INET ? \&Socket::sockaddr_in : \&Socket::sockaddr_in6;
+    my(undef, $addr) = $sockaddr->($local->{addr});
 
     for(; $p != $end; $p += $delta) {
-        socket($sock, AF_INET, SOCK_STREAM, getprotobyname('tcp') || 0) ||
+        socket($sock, $family, SOCK_STREAM, getprotobyname('tcp') || 0) ||
             croak "Net::SSH: Can't create socket: $!";
         setsockopt($sock, IPPROTO_TCP, TCP_NODELAY, 1);
-        last if not $p or bind($sock, sockaddr_in($p,$addr));
+        last if not $p or bind($sock, $sockaddr->($p,$addr));
         if ($!{EADDRINUSE}) {
             close($sock) or warn qq{Could not close socket: $!\n};
             next;

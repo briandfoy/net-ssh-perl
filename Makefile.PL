@@ -41,6 +41,8 @@ use ExtUtils::MakeMaker qw(prompt WriteMakefile);
 
 my %prereq = (
         'IO::Socket'        => 0,
+        # The Socket in Strawberry Perl has no IPv6, but one from CPAN does
+        'Socket'            => $^O eq 'MSWin32' ? '2.043' : '1.94',
         'File::Spec'        => 0,
         'File::HomeDir'     => 0,
 );

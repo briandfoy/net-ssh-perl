@@ -65,11 +65,12 @@ sub _all_keys_for_host {
     my($host, $port, $hostfile) = @_;
     my $ip;
     if ($host =~ /[a-zA-Z]+/) {
-        $ip = inet_ntoa(inet_aton($host));
+        my $packed = inet_aton($host);
+        $ip = inet_ntoa($packed) if $packed;
     }
     if (defined $port && $port != 22) {
         $host = "[$host]:$port";
-        $ip = "[$ip]:$port";
+        $ip = "[$ip]:$port" if $ip;
     }
 
     open my $fh, '<', $hostfile or return 0;
@@ -122,7 +123,8 @@ sub _add_host_to_hostfile {
 
     my $ip;
     if ($host =~ /[a-zA-Z]+/) {
-        $ip = inet_ntoa(inet_aton($host));
+        my $packed = inet_aton($host);
+        $ip = inet_ntoa($packed) if $packed;
         $ip = "[$ip]:$port" if $ip && defined $port && $port != 22;
     }
     $host = "[$host]:$port" if defined $port && $port != 22;
@@ -154,7 +156,8 @@ sub _remove_host_from_hostfile {
 
     my $ip;
     if ($host =~ /[a-zA-Z]+/) {
-        $ip = inet_ntoa(inet_aton($host));
+        my $packed = inet_aton($host);
+        $ip = inet_ntoa($packed) if $packed;
         $ip = "[$ip]:$port" if $ip && defined $port && $port != 22;
     }
     $host = "[$host]:$port" if defined $port && $port != 22;
