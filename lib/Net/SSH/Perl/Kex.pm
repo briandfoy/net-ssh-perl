@@ -5,6 +5,7 @@ use warnings;
 use Net::SSH::Perl::Cipher;
 use Net::SSH::Perl::Mac;
 use Net::SSH::Perl::Comp;
+use Net::SSH::Perl::Key;
 use Net::SSH::Perl::Packet;
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Constants qw(
@@ -80,7 +81,7 @@ sub exchange {
         $proposal[ PROPOSAL_COMP_ALGS_STOC ] = "none";
     }
     if (my $algos = $ssh->config->get('host_key_algorithms')) {
-        $proposal[ PROPOSAL_SERVER_HOST_KEY_ALGS ] = $algos;
+        $proposal[ PROPOSAL_SERVER_HOST_KEY_ALGS ] = $kex->_supported_host_keys($algos);
     }
     if (my $algos = $ssh->config->get('kex_algorithms')) {
         $proposal[ PROPOSAL_KEX_ALGS ] = $algos;
@@ -238,6 +239,30 @@ sub choose_kex {
         croak "Bad kex algorithm $name";
     }
 }
+
+# The setting can have types that ssh supports but we don't, such as
+# certificates. If we offer one, the server might choose it.
+sub _supported_host_keys {
+    my($kex, $algos) = @_;
+    my %supported = map { $_ => 1 } split /,/, KEX_ALL_PK_ALG;
+    my @algos = split /,/, $algos;
+    my $supported = join ',', grep { $supported{$_} } @algos;
+    croak "None of the HostKeyAlgorithms are supported: $algos" unless $supported;
+    $kex->{ssh}->debug("Skipping unsupported host key algorithm: $_")
+        for grep { !$supported{$_} } @algos;
+    $supported;
+    }
+
+# The server has to use the type that we agreed on. All of the RSA
+# algorithms have the same type of key.
+sub _host_key {
+    my($kex, $blob, @args) = @_;
+    ( my $expected = $kex->{hostkeyalg} ) =~ s/^rsa-sha2-(?:256|512)\z/ssh-rsa/;
+    ( my $type = unpack 'N/a', $blob ) =~ s/[^ -~]/?/g;
+    croak "key type does not match: expected $expected, but the server sent $type"
+        unless $type eq $expected;
+    Net::SSH::Perl::Key->new_from_blob($blob, @args);
+    }
 
 sub choose_hostkeyalg {
     my $kex = shift;

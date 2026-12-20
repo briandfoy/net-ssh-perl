@@ -21,7 +21,7 @@ use Carp qw( croak );
     FingerprintHash         => [ \&_set_str, 'fingerprint_hash' ],
     GlobalKnownHostsFile    => [ \&_set_str, 'global_known_hosts' ],
     HashKnownHosts          => [ \&_set_yesno, 'hash_known_hosts' ],
-    HostKeyAlgorithms       => [ \&_set_str, 'host_key_algorithms', KEX_DEFAULT_PK_ALG, KEX_ALL_PK_ALG ],
+    HostKeyAlgorithms       => [ \&_set_host_keys, 'host_key_algorithms', KEX_DEFAULT_PK_ALG, KEX_ALL_PK_ALG ],
     HostName                => [ \&_set_str, 'hostname' ],
     IdentityFile            => [ \&_identity_file ],
     IdentitiesOnly          => [ \&_set_yesno, 'identities_only' ],
@@ -75,6 +75,7 @@ sub read_config {
         next unless $cfg->{_state}{host_matched} || $key eq "Host";
 
         my $code = $DIRECTIVES{$key}[0] or next;
+        $cfg->{_state}{where} = "$conf_file line $.: ";
         $code->($cfg, $key, $args);
     }
     close $fh or warn qq{Could not close "$conf_file": $!\n};
@@ -158,6 +159,36 @@ sub _set_str {
     }
     $cfg->{o}{ $DIRECTIVES{$key}[1] } = $value;
 }
+
+# These are all of the types that ssh knows. We don't support some of them,
+# but they can be in the config files that we share with ssh.
+{
+    my @known = (
+        map( { my $suffix = /^(?:sk|webauthn)-/ ? '@openssh.com' : '';
+            ( "$_$suffix", "$_-cert-v01\@openssh.com" ) } qw(
+            ssh-ed25519 rsa-sha2-512 rsa-sha2-256
+            ecdsa-sha2-nistp521 ecdsa-sha2-nistp384 ecdsa-sha2-nistp256
+            ssh-rsa ssh-dss
+            sk-ssh-ed25519 sk-ecdsa-sha2-nistp256 sk-ecdsa-sha2-nistp384
+            webauthn-sk-ecdsa-sha2-nistp256 webauthn-sk-ecdsa-sha2-nistp384
+            ) ),
+        map( { ( $_, "$_-cert" ) } qw( ssh-mldsa44-ed25519 ssh-mldsa87-p384 ) ),
+        );
+
+    sub _set_host_keys {
+        my($cfg, $key, $value) = @_;
+        $value =~ s/\s+\z//;
+        my($sign, $types) = $value =~ /^([-+^]?)(.*)/;
+        my @types;
+        for my $type ( $sign eq '-' ? () : split /,/, $types ) {
+            my @matches = _matching($type, @known)
+                or croak $cfg->{_state}{where} || '', "Bad key types '$value'";
+            push @types, @matches;
+            }
+        $value = join ',', @types unless $sign;
+        _set_str($cfg, $key, $value);
+        }
+    }
 
 {
     my %cipher_map = (

@@ -46,7 +46,7 @@ sub exchange {
         SSH2_MSG_KEX_ECDH_REPLY);
 
     my $host_key_blob = $packet->get_str;
-    my $s_host_key = Net::SSH::Perl::Key->new_from_blob($host_key_blob);
+    my $s_host_key = $kex->_host_key($host_key_blob);
     $ssh->debug("Received host key, type '" . $s_host_key->ssh_name . "'.");
 
     $ssh->check_host_key($s_host_key);
