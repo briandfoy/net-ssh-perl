@@ -78,7 +78,7 @@ sub process_outgoing {
     my $c = shift;
     return unless ($c->{istate} == CHAN_INPUT_OPEN ||
                    $c->{istate} == CHAN_INPUT_WAIT_DRAIN) &&
-                  $c->{input}->length > 0;
+                  $c->{input}->length > 0 && $c->{remote_window} > 0;
     my $len = $c->{input}->length;
     $len = $c->{remote_window} if $len > $c->{remote_window};
     $len = $c->{remote_maxpacket} if $len > $c->{remote_maxpacket};
@@ -189,8 +189,11 @@ sub drain_outgoing {
         $_[0]->{ssh}->break_client_loop
     });
     while ($c->{input}->length) {
-        $c->process_outgoing;
-        $c->{ssh}->client_loop if $c->{input}->length;
+        # The server has nothing to say until the window is used up
+        $c->process_outgoing while $c->{input}->length && $c->{remote_window} > 0;
+        last unless $c->{input}->length;
+        $c->{ssh}->client_loop;
+        croak "Connection closed by remote host." if $c->{ssh}{_remote_closed};
     }
     $c->drop_handler(SSH2_MSG_CHANNEL_WINDOW_ADJUST);
     $c->{ssh}->restore_client_loop;

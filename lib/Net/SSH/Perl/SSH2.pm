@@ -7,7 +7,7 @@ use Net::SSH::Perl::ChannelMgr;
 use Net::SSH::Perl::Packet;
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Constants qw( :protocol :msg2 :hosts
-                                  CHAN_INPUT_CLOSED CHAN_INPUT_WAIT_DRAIN
+                                  CHAN_INPUT_OPEN CHAN_INPUT_CLOSED CHAN_INPUT_WAIT_DRAIN
                                   KEX_DEFAULT_PK_ALG );
 use Net::SSH::Perl::Cipher;
 use Net::SSH::Perl::AuthMgr;
@@ -372,9 +372,12 @@ sub cmd {
             $channel->send_data($stdin);
 
             $channel->drain_outgoing;
-            $channel->{istate} = CHAN_INPUT_WAIT_DRAIN;
-            $channel->send_eof;
-            $channel->{istate} = CHAN_INPUT_CLOSED;
+            # It's closed already if the command didn't read all of its input
+            if ($channel->{istate} == CHAN_INPUT_OPEN) {
+                $channel->{istate} = CHAN_INPUT_WAIT_DRAIN;
+                $channel->send_eof;
+                $channel->{istate} = CHAN_INPUT_CLOSED;
+            }
         }
     });
 
@@ -561,7 +564,10 @@ sub client_loop {
 				if (! defined $len) {
 					croak "Connection failed: $!\n";
 				}
-                $ssh->break_client_loop if $len == 0;
+                if ($len == 0) {
+                    $ssh->{_remote_closed} = 1;
+                    $ssh->break_client_loop;
+                }
                 ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
                 $ssh->incoming_data->append($buf);
             }
