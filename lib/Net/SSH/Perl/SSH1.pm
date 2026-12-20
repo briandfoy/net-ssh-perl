@@ -287,15 +287,15 @@ sub cmd {
 
     unless ($ssh->handler_for(SSH_SMSG_STDOUT_DATA)) {
         $ssh->register_handler(SSH_SMSG_STDOUT_DATA,
-            sub { $ssh->{_cmd_stdout} .= $_[1]->get_str });
+            sub { $_[0]{_cmd_stdout} .= $_[1]->get_str });
     }
     unless ($ssh->handler_for(SSH_SMSG_STDERR_DATA)) {
         $ssh->register_handler(SSH_SMSG_STDERR_DATA,
-            sub { $ssh->{_cmd_stderr} .= $_[1]->get_str });
+            sub { $_[0]{_cmd_stderr} .= $_[1]->get_str });
     }
     unless ($ssh->handler_for(SSH_SMSG_EXITSTATUS)) {
         $ssh->register_handler(SSH_SMSG_EXITSTATUS,
-            sub { $ssh->{_cmd_exit} = $_[1]->get_int32 });
+            sub { $_[0]{_cmd_exit} = $_[1]->get_int32 });
     }
 
     $ssh->debug("Entering interactive session.");

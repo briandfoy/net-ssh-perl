@@ -90,6 +90,7 @@ sub authenticate {
     my $valid = 0;
     $amgr->{_done} = 0;
     $amgr->register_handler(SSH2_MSG_USERAUTH_SUCCESS, sub {
+        my $amgr = shift;
         $valid++;
         $amgr->{_done}++
     });
@@ -128,6 +129,8 @@ sub auth_failure {
             $auth = $amgr->{_auth_objects}{$meth} =
                 Net::SSH::Perl::Auth->new($AUTH_MAP{$meth}, $ssh);
             $auth->mgr($amgr);
+            # We have $auth too, so don't keep each other alive
+            weaken $auth->{mgr};
         }
         next unless $auth->enabled;
         $ssh->debug("Next method to try is $meth.");
