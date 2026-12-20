@@ -225,7 +225,7 @@ sub _connect {
       ioctl $sock, 0x8004667e, \\$nonblocking;
     }
     else {
-      defined($sock->blocking(0))
+      defined(IO::Handle::blocking($sock, 0))
           or die "Can't set socket non-blocking: $!";
     }
 
