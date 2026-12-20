@@ -250,7 +250,7 @@ sub _create_socket {
             croak "Net::SSH: Can't create socket: $!";
         setsockopt($sock, IPPROTO_TCP, TCP_NODELAY, 1);
         last if not $p or bind($sock, sockaddr_in($p,$addr));
-        if ($! =~ /Address already in use/i) {
+        if ($!{EADDRINUSE}) {
             close($sock) or warn qq{Could not close socket: $!\n};
             next;
         }

@@ -132,6 +132,7 @@ t/14-large-input.t
 t/15-no-match.t
 t/16-stdin-ends.t
 t/17-perl-l.t
+t/18-port-in-use.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t
