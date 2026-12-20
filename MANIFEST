@@ -130,6 +130,7 @@ t/12-pty-size.t
 t/13-partial-write.t
 t/14-large-input.t
 t/15-no-match.t
+t/16-stdin-ends.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t

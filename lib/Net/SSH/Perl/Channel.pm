@@ -76,18 +76,20 @@ sub send_data {
 
 sub process_outgoing {
     my $c = shift;
-    return unless ($c->{istate} == CHAN_INPUT_OPEN ||
-                   $c->{istate} == CHAN_INPUT_WAIT_DRAIN) &&
-                  $c->{input}->length > 0 && $c->{remote_window} > 0;
-    my $len = $c->{input}->length;
-    $len = $c->{remote_window} if $len > $c->{remote_window};
-    $len = $c->{remote_maxpacket} if $len > $c->{remote_maxpacket};
-    my $data = $c->{input}->bytes(0, $len, '');
-    my $packet = $c->{ssh}->packet_start(SSH2_MSG_CHANNEL_DATA);
-    $packet->put_int32($c->{remote_id});
-    $packet->put_str($data);
-    $packet->send;
-    $c->{remote_window} -= $len;
+    return unless $c->{istate} == CHAN_INPUT_OPEN ||
+                  $c->{istate} == CHAN_INPUT_WAIT_DRAIN;
+    # The server has nothing to say until the window is used up
+    while ($c->{input}->length > 0 && $c->{remote_window} > 0) {
+        my $len = $c->{input}->length;
+        $len = $c->{remote_window} if $len > $c->{remote_window};
+        $len = $c->{remote_maxpacket} if $len > $c->{remote_maxpacket};
+        my $data = $c->{input}->bytes(0, $len, '');
+        my $packet = $c->{ssh}->packet_start(SSH2_MSG_CHANNEL_DATA);
+        $packet->put_int32($c->{remote_id});
+        $packet->put_str($data);
+        $packet->send;
+        $c->{remote_window} -= $len;
+    }
 }
 
 sub check_window {
@@ -150,9 +152,15 @@ sub process_buffers {
 
     if ($c->{rfd} && grep { $c->{rfd} == $_ } @$rready) {
         my $buf;
-        sysread $c->{rfd}, $buf, 8192;
-        ($buf) = $buf =~ /(.*)/s;
-        $c->send_data($buf);
+        my $len = sysread $c->{rfd}, $buf, 8192;
+        if ($len) {
+            ($buf) = $buf =~ /(.*)/s;
+            $c->send_data($buf);
+        }
+        elsif (defined $len || !($!{EAGAIN} || $!{EINTR})) {
+            # It's always ready at the end of the file, so stop watching it
+            delete $c->{rfd};
+        }
     }
 }
 
@@ -188,8 +196,7 @@ sub drain_outgoing {
         $_[0]->{ssh}->break_client_loop
     });
     while ($c->{input}->length) {
-        # The server has nothing to say until the window is used up
-        $c->process_outgoing while $c->{input}->length && $c->{remote_window} > 0;
+        $c->process_outgoing;
         last unless $c->{input}->length;
         $c->{ssh}->client_loop;
         croak "Connection closed by remote host." if $c->{ssh}{_remote_closed};

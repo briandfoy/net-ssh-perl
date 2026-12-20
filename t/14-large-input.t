@@ -47,6 +47,9 @@ The server does one of these things when the window is used up:
 
 =item * does that, and also sends all of the data back
 
+=item * waits for a whole message of 100,000 bytes, then sends it back,
+like SFTP
+
 =item * closes the channel, like a command that doesn't read all of its
 input. The client can't send anything else on that channel, since a real
 server ends the connection if it does.
@@ -147,6 +150,23 @@ for my $mode (qw( read stop )) {
         };
     }
 
+subtest 'open2, reading before closing' => sub {
+    my $data = data(100_000);
+    my $ssh = connection('whole');
+    my $received = '';
+    eval {
+        my($read, $write) = $ssh->open2('command');
+        print {$write} $data;
+        while( length $received < length $data ) {
+            sysread $read, my $buffer, 65_536 or last;
+            $received .= $buffer;
+            }
+        };
+    is $@, '', 'open2 lives';
+    ok $received eq $data, 'all of the data comes back';
+    is "@{ $server{errors} }", '', 'the client follows the rules';
+    };
+
 done_testing;
 
 sub data { substr join( '', map { "$_ " } 1 .. $_[0] / 5 ), 0, $_[0] }
@@ -210,6 +230,7 @@ sub receive {
         push @{ $server{errors} }, 'sent no data' unless length $data;
         $server{data}   .= $data;
         $server{queue}  .= $data if sends_back();
+        $server{queue}   = $server{data} if $server{mode} eq 'whole' and length $server{data} == 100_000;
         $server{window} -= length $data;
         push @{ $server{errors} }, 'sent more than the window' if $server{window} < 0;
         send_queue();

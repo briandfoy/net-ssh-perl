@@ -385,11 +385,17 @@ sub _start_interactive {
             }
             elsif ($a == \*STDIN) {
                 my $buf;
-                sysread STDIN, $buf, 8192;
-                ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
-                my $packet = $ssh->packet_start(SSH_CMSG_STDIN_DATA);
-                $packet->put_str($buf);
-                $packet->send;
+                my $len = sysread STDIN, $buf, 8192;
+                if ($len) {
+                    ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
+                    my $packet = $ssh->packet_start(SSH_CMSG_STDIN_DATA);
+                    $packet->put_str($buf);
+                    $packet->send;
+                }
+                elsif (defined $len || !($!{EAGAIN} || $!{EINTR})) {
+                    # It's always ready at the end of the file, so stop watching it
+                    $s->remove(\*STDIN);
+                }
             }
         }
 
