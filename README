@@ -1,3 +1,11 @@
+DEPRECATED
+
+Net::SSH::Perl is deprecated. Don't use it for new code. Use
+Net::OpenSSH instead, which runs your system's ssh:
+
+    https://metacpan.org/pod/Net::OpenSSH
+
+
 $Id: README,v 1.23 2008/10/02 18:53:54 turnstep Exp $
 
 This is Net::SSH::Perl. It contains implementations of

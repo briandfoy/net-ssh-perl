@@ -467,6 +467,11 @@ __END__
 
 Net::SSH::Perl - Perl client Interface to SSH
 
+=head1 DEPRECATED
+
+B<Net::SSH::Perl is deprecated. Don't use it for new code.> Use
+L<Net::OpenSSH> instead, which runs your system's C<ssh>.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl;

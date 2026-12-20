@@ -115,6 +115,11 @@ __END__
 
 Net::SSH::Perl::Kex::DH - Diffie-Hellman Group Agnostic Key Exchange
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     # This class should not be used directly, but rather as a base for DH1,

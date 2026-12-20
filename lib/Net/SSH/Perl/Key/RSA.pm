@@ -154,6 +154,11 @@ __END__
 
 Net::SSH::Perl::Key::RSA - RSA key object
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Key;

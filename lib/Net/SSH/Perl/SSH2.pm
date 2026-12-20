@@ -584,6 +584,11 @@ __END__
 
 Net::SSH::Perl::SSH2 - SSH2 implementation
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl;

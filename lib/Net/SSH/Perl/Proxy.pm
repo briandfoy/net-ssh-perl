@@ -7,6 +7,11 @@ use base 'Net::SSH::Perl';
 
 Net::SSH::Perl::Proxy - Use TCP proxy to connect to a host via SSH
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     my $ssh = Net::SSH::Perl::Proxy->new('myhost',

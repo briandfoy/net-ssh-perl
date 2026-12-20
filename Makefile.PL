@@ -65,6 +65,7 @@ $SSH_PREREQ{3} = { map %{$SSH_PREREQ{$_}}, 1..2 };
 my $p = do {
 	if( caller ) { 3 }
 	else {
+		warn_deprecated();
 		prompt_for_protocol();
 		}
 	};
@@ -173,6 +174,14 @@ sub do_it {
 	eval "require $minimum_perl;" or die $@;
 
 	WriteMakefile( %$arguments );
+	}
+
+sub warn_deprecated {
+	warn <<'MSG';
+*** Net::SSH::Perl is deprecated. Don't use it for new code.
+*** Use Net::OpenSSH instead: https://metacpan.org/pod/Net::OpenSSH
+
+MSG
 	}
 
 sub prompt_for_protocol {

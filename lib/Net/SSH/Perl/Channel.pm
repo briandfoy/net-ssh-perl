@@ -300,6 +300,11 @@ __END__
 
 Net::SSH::Perl::Channel - SSH2 channel object
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Channel;
