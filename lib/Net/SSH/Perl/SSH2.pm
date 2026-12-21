@@ -307,9 +307,11 @@ sub _make_input_channel_req {
         if ($rtype eq "exit-status") {
             $$r_exit = $packet->get_int32;
         }
+        # This only knows exit-status, which doesn't ask for an answer, so
+        # say that anything else failed, as RFC 4254 says
         if ($reply) {
-            my $r_packet = $channel->{ssh}->packet_start(SSH2_MSG_CHANNEL_SUCCESS);
-            $r_packet->put_int($channel->{remote_id});
+            my $r_packet = $channel->{ssh}->packet_start(SSH2_MSG_CHANNEL_FAILURE);
+            $r_packet->put_int32($channel->{remote_id});
             $r_packet->send;
         }
     };

@@ -204,6 +204,17 @@ sub input_channel_request {
     if (my $sub = $c->{handlers}{$packet->type}{code}) {
         $sub->($c, $packet);
     }
+    else {
+        # As RFC 4254 says, say that it failed if it wants an answer. sshd
+        # sends keepalive@openssh.com this way, and expects one.
+        my $rtype = $packet->get_str;
+        if ($packet->get_int8) {
+            $cmgr->{ssh}->debug("Answering request $rtype with a failure");
+            my $answer = $cmgr->{ssh}->packet_start(SSH2_MSG_CHANNEL_FAILURE);
+            $answer->put_int32($c->{remote_id});
+            $answer->send;
+        }
+    }
 }
 
 sub input_window_adjust {
