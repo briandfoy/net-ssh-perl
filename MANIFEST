@@ -146,6 +146,7 @@ t/28-login-result.t
 t/29-memory-leaks.t
 t/30-unknown-messages.t
 t/31-no-real-handles.t
+t/32-shell-raw-mode.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t

@@ -465,7 +465,7 @@ sub shell {
     });
 
     $ssh->debug("Entering interactive session.");
-    $ssh->client_loop;
+    $ssh->_with_raw_terminal( sub { $ssh->client_loop } );
 }
 
 sub open2 {

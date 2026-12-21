@@ -427,6 +427,23 @@ sub _login { }
 sub cmd { }
 sub shell { }
 
+# Put the terminal in raw mode while this runs, as ssh does, so each key
+# goes to the server as it's typed. That's only for a terminal, and only
+# if Term::ReadKey is there.
+sub _with_raw_terminal {
+    my($ssh, $code) = @_;
+    my $raw = -t STDIN && eval {
+        require Term::ReadKey;
+        Term::ReadKey::ReadMode('raw');
+        1;
+        };
+    my @result = eval { $code->() };
+    my $error = $@;
+    Term::ReadKey::ReadMode('restore') if $raw;
+    die $error if $error;
+    @result;
+    }
+
 # We can't be sure that a string isn't encoded, but there are two good signs.
 # Perl marked it as Unicode, which breaks some of the ciphers, or it isn't
 # valid UTF-8. The input can be any binary data, so only the first one counts.
@@ -976,23 +993,16 @@ argument to I<new> (described above).
 
 This is really only useful in an interactive program.
 
-In addition, you'll probably want to set your terminal to raw
-input before calling this method. This lets I<Net::SSH::Perl>
-process each character and send it off to the remote machine,
-as you type it.
+If your STDIN is a terminal and I<Term::ReadKey> is installed, I<shell>
+puts the terminal in raw mode while it runs, as I<ssh> does, and puts it
+back afterward. Then each key goes to the remote machine as you type it,
+so the remote shell's keys such as Ctrl-A, Tab and the arrow keys work.
+Ctrl-C goes to the remote command too, instead of stopping your program.
+Without I<Term::ReadKey>, your terminal holds each line until you press
+Enter.
 
-To do so, use I<Term::ReadKey> in your program:
-
-    use Term::ReadKey;
-    ReadMode('raw');
-    $ssh->shell;
-    ReadMode('restore');
-
-In fact, you may want to place the C<restore> line in an I<END>
-block, in case your program exits prior to reaching that line.
-
-If you need an example, take a look at F<eg/pssh>, which
-uses almost this exact code to implement an ssh shell.
+If you need an example, take a look at F<eg/pssh>, which uses this
+method to implement an ssh shell.
 
 =head2 $ssh->register_handler($packet_type, $subref [, @args ])
 

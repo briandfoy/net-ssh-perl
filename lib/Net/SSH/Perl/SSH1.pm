@@ -325,7 +325,7 @@ sub shell {
     $ssh->register_handler(SSH_SMSG_EXITSTATUS, sub {});
 
     $ssh->debug("Entering interactive session.");
-    $ssh->_start_interactive(0);
+    $ssh->_with_raw_terminal( sub { $ssh->_start_interactive(0) } );
 
     $ssh->_disconnect;
 }
