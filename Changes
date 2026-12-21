@@ -20,6 +20,7 @@ Revision history for Net::SSH::Perl
 	* fix write_private for Ed25519 keys and with no file name (#76, #59)
 	* check the types of host keys, and let + and - take several (#61)
 	* skip known_hosts lines that don't have a key we can use (#50)
+	* check the IP address of any host name with CheckHostIP
 	* say how to turn on an algorithm when none match (#54)
 	* say why a key exchange can't load (#71)
 	* stop if the server has a different protocol (#60)
