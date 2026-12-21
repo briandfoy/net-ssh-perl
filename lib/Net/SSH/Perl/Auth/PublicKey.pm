@@ -45,12 +45,27 @@ sub authenticate {
     }
     return $sent if $sent;
 
-    my $if = $ssh->config->get('identity_files') || [];
-    my $idx = $auth->{_identity_idx} || 0;
-    for my $f (@$if[$idx..$#$if]) {
-        $auth->{_identity_idx}++;
-        return 1 if $auth->_auth_identity($f);
+    my $attempts = $auth->{_identity_attempts} ||= $auth->_identity_attempts;
+    while (my $attempt = shift @$attempts) {
+        return 1 if $auth->_auth_identity(@$attempt);
     }
+    return 0;
+}
+
+# Like ssh, try each key file, and then the certificates for its key: the
+# one next to it, which ssh-keygen names with -cert.pub, and any from
+# CertificateFile. _certificate skips the ones for other keys.
+sub _identity_attempts {
+    my $auth = shift;
+    my $config = $auth->{ssh}->config;
+    my @certificates = @{ $config->get('certificate_files') || [] };
+    my @attempts;
+    for my $file (@{ $config->get('identity_files') || [] }) {
+        my %seen;
+        push @attempts, [ $file ], map { [ $file, $_ ] }
+            grep { !$seen{$_}++ && -s } "$file-cert.pub", @certificates;
+    }
+    \@attempts;
 }
 
 sub _auth_agent {
@@ -86,14 +101,60 @@ sub _debug_certificate {
 
 sub _auth_identity {
     my $auth = shift;
+    my($auth_file, $cert_file) = @_;
+    my $ssh = $auth->{ssh};
+
+    my $key = $auth->_private_key($auth_file) or return 0;
+    if (defined $cert_file) {
+        $key = $auth->_certificate($cert_file, $key) or return 0;
+        $ssh->debug("Trying certificate '$cert_file' with key file '$auth_file'");
+        $auth->_debug_certificate($key);
+    }
+    else {
+        $ssh->debug("Trying pubkey authentication with key file '$auth_file'");
+    }
+
+    $auth->_sign_send_pubkey($key, \&key_sign);
+}
+
+# A certificate signs with the private key from the key file, so it has
+# to be for that key
+sub _certificate {
+    my $auth = shift;
+    my($cert_file, $key) = @_;
+    my $ssh = $auth->{ssh};
+
+    my $cert = Net::SSH::Perl::Key->read_certificate($cert_file,
+        \$ssh->{datafellows}, $ssh->{'server-sig-algs'});
+    unless ($cert) {
+        $ssh->debug("Can't use the certificate in '$cert_file'");
+        return;
+    }
+    # Not equal, since an ECDSA private key isn't equal to its public key
+    return unless $cert->key->as_blob eq $key->as_blob;
+    $cert->key($key);
+    $cert;
+}
+
+# Read each key file once, since it might ask for the passphrase
+sub _private_key {
+    my $auth = shift;
+    my($auth_file) = @_;
+    my $keys = $auth->{_private_keys} ||= {};
+    $keys->{$auth_file} = $auth->_read_private_key($auth_file)
+        unless exists $keys->{$auth_file};
+    $keys->{$auth_file};
+}
+
+sub _read_private_key {
+    my $auth = shift;
     my($auth_file) = @_;
     my $ssh = $auth->{ssh};
-    my($packet);
 
-	-s $auth_file or return 0;
+	-s $auth_file or return;
 
     my($key);
-    $ssh->debug("Trying pubkey authentication with key file '$auth_file'");
+    $ssh->debug("Reading key file '$auth_file'");
 
     $key = eval { Net::SSH::Perl::Key->read_private_pem($auth_file, '',
         \$ssh->{datafellows}, $ssh->{'server-sig-algs'}) };
@@ -112,11 +173,11 @@ sub _auth_identity {
         $ssh->debug("Can't read '$auth_file': $@") if $@;
         if (!$key) {
             $ssh->debug("Loading private key failed.");
-            return 0;
+            return;
         }
     }
 
-    $auth->_sign_send_pubkey($key, \&key_sign);
+    $key;
 }
 
 sub agent_sign { $_[0]->mgr->agent->sign($_[1], $_[2]) }
@@ -263,6 +324,11 @@ The signature is generated using the corresponding private key.
 The sshd receives the message and verifies the signature using the
 client's public key. If the verification is successful, the
 authentication succeeds.
+
+After each key file, the client tries any OpenSSH user certificates for
+its key, as B<ssh> does: the one next to it, such as
+F<id_ed25519-cert.pub>, and those from I<CertificateFile>. It sends the certificate instead of the
+public key, and signs with the private key from the file.
 
 When loading each of the private key files, the client first
 tries to load the key using an empty passphrase. If this

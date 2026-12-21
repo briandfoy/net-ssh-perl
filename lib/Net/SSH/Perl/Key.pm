@@ -53,6 +53,29 @@ sub new_identity_from_blob {
     $cert;
 }
 
+# A file such as id_ed25519-cert.pub, from ssh-keygen -s
+sub read_certificate {
+    my $class = shift;
+    my($file, @args) = @_;
+    open my $fh, '<', $file or return;
+    my $line = <$fh>;
+    close $fh or return;
+    return unless defined $line;
+
+    my($type, $base64, $comment) = split ' ', $line, 3;
+    return unless defined $base64 && $type =~ /-cert-v01\@openssh\.com\z/s;
+    my $blob = decode_b64($base64);
+    return unless defined $blob && length $blob >= 4
+        && unpack('N/a', $blob) eq $type;
+
+    my $cert = __PACKAGE__->new_identity_from_blob($blob, @args) or return;
+    if (defined $comment) {
+        $comment =~ s/\s+\z//s;
+        $cert->comment($comment) if length $comment;
+    }
+    $cert;
+}
+
 sub extract_public {
     my $class = shift;
     my($blob) = pop @_;
@@ -248,6 +271,13 @@ one from B<ssh-agent>. That can also be an OpenSSH user certificate,
 which returns a L<Net::SSH::Perl::Key::Certificate>. Returns undef for a
 certificate that it can't use: a type it doesn't support, a host
 certificate, or one that it can't parse.
+
+=head2 Net::SSH::Perl::Key->read_certificate($file [, $compat_flag_ref [, $sig_algs ]])
+
+Reads an OpenSSH user certificate from a file in the format that
+C<ssh-keygen -s> writes, such as F<id_ed25519-cert.pub>. Returns a
+L<Net::SSH::Perl::Key::Certificate>, or undef if the file doesn't have
+a user certificate that it can use.
 
 =head2 Net::SSH::Perl::Key->read_private($key_type, $file [, $pass])
 

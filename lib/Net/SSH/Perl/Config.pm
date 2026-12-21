@@ -10,6 +10,7 @@ use Carp qw( croak );
     BindAddress             => [ \&_set_str, 'bind_address' ],
     Host                    => [ \&_host ],
     BatchMode               => [ \&_batch_mode ],
+    CertificateFile         => [ \&_certificate_file ],
     ChallengeResponseAuthentication => [ \&_set_yesno, 'auth_ch_res' ],
     CheckHostIP             => [ \&_set_yesno, 'check_host_ip' ],
     Cipher                  => [ \&_cipher ],
@@ -117,6 +118,12 @@ sub _identity_file {
         unless ref $cfg->{o}{identity_files} eq "ARRAY";
     $id_file =~ s!~!$ENV{HOME}!;
     push @{ $cfg->{o}{identity_files} }, $id_file;
+}
+
+sub _certificate_file {
+    my($cfg, $key, $file) = @_;
+    $file =~ s!~!$ENV{HOME}!s;
+    push @{ $cfg->{o}{certificate_files} }, $file;
 }
 
 # Not _set_str, since a command can start with a + or -

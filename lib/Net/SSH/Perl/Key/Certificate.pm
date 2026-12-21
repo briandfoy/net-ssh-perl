@@ -104,7 +104,12 @@ sub _plain_algs {
     join ',', map { ( my $alg = $_ ) =~ s/\Q$SUFFIX\E\z//s; $alg } split /,/s, $algs;
 }
 
-sub key           { $_[0]->{key} }
+sub key {
+    my $cert = shift;
+    $cert->{key} = shift if @_;
+    $cert->{key};
+}
+
 sub key_id        { $_[0]->{key_id} }
 sub principals    { @{ $_[0]->{principals} } }
 sub serial        { $_[0]->{serial} }
@@ -174,10 +179,11 @@ certificate authority made by signing a user's public key. The server
 trusts the authority, so it accepts the key without an entry in
 F<authorized_keys>. See the CERTIFICATES section of L<ssh-keygen(1)>.
 
-This module can log in with a certificate in B<ssh-agent>. It sends the
-certificate instead of the public key, and the agent signs with the key
-in the certificate, as it does for a plain key. The client doesn't check
-the certificate. That's the server's job.
+This module can log in with a certificate in B<ssh-agent>, or from a
+file such as F<id_ed25519-cert.pub> next to a key file. It sends the
+certificate instead of the public key, and signs with the key in the
+certificate, as it does for a plain key. The client doesn't check the
+certificate. That's the server's job.
 
 These are the types of certificates it supports:
 
@@ -200,15 +206,17 @@ or certificates for security keys (C<sk-*>). It skips those.
 
 =head1 USAGE
 
-Make a certificate with the I<new_identity_from_blob> method in
-L<Net::SSH::Perl::Key>. It returns a I<Net::SSH::Perl::Key::Certificate>
+Make a certificate with the I<new_identity_from_blob> or
+I<read_certificate> methods in L<Net::SSH::Perl::Key>. It returns a I<Net::SSH::Perl::Key::Certificate>
 for a user certificate. Then you can use the methods in
 L<Net::SSH::Perl::Key>, as well as these:
 
-=head2 $cert->key
+=head2 $cert->key([ $key ])
 
 The plain key in the certificate. I<sign>, I<verify>, I<size> and
-I<fingerprint> use this key.
+I<fingerprint> use this key. It only has the public parts, so to sign
+with it, give it the private key for the same key, such as one from
+I<read_private_pem>.
 
 =head2 $cert->key_id
 
