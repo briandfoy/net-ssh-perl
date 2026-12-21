@@ -17,7 +17,7 @@ use Net::SSH::Perl::Util qw( :hosts :win32 _read_yes_or_no );
 use base qw( Net::SSH::Perl );
 
 use Carp qw( croak );
-use File::Spec::Functions qw( catfile );
+use File::Spec::Functions qw( catfile devnull );
 use File::HomeDir ();
 
 use Errno;
@@ -28,7 +28,7 @@ $VERSION = $Net::SSH::Perl::VERSION;
 sub select_class { 'IO::Select' }
 
 sub _dup {
-    my($fh, $mode) = @_;
+    my($fh_name, $mode) = @_;
 
     if ( $^O eq 'MSWin32' ) {
         #
@@ -43,8 +43,11 @@ sub _dup {
     }
 
     my $dup = Symbol::gensym;
-    my $str = "${mode}&$fh";
-    open ($dup, $str) or die "Could not dupe: $!\n"; ## no critic
+    my $fd = open ($dup, "${mode}&$fh_name") ? fileno $dup : undef; ## no critic
+    # There might not be a real file there, such as under mod_perl
+    if (!defined $fd || $fd < 0) {
+        open $dup, $mode, devnull or die "Could not dupe: $!\n";
+        }
     $dup;
 }
 

@@ -939,6 +939,12 @@ STDIN. In SSH-2, the command's input ends when your STDIN does, unless
 you've used I<register_handler> for I<stdout> or I<stderr>, since the
 handler might send more input.
 
+In SSH-2, if your STDIN, STDOUT or STDERR is closed or isn't a real file,
+as under I<mod_perl>, I<cmd> uses the null device in its place. Then the
+command's input is empty, as if it came from F</dev/null>. Under
+I<mod_perl>, that means the body of a POST request doesn't go to the
+command, so pass it as I<$stdin> if the command needs it.
+
 NOTE: the SSH-1 protocol does not support running multiple commands
 per connection, unless those commands are chained together so that
 the remote shell can evaluate them. Because of this, a new socket
