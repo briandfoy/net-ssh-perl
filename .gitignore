@@ -36,3 +36,4 @@ inc/
 *.bak
 Perl.c
 plans/
+scratch/
