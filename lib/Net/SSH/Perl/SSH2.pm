@@ -19,6 +19,7 @@ use base qw( Net::SSH::Perl );
 use Carp qw( croak );
 use File::Spec::Functions qw( catfile devnull );
 use File::HomeDir ();
+use Time::HiRes ();
 
 use Errno;
 
@@ -538,10 +539,19 @@ sub client_loop {
     my $h = $cmgr->handlers;
     my $select_class = $ssh->select_class;
 
+    # As ssh does, ask the server to answer after each quiet interval, and
+    # give up after ServerAliveCountMax requests in a row go unanswered
+    my $interval = $ssh->{config}->get('server_alive_interval');
+    my $count_max = $ssh->{config}->get('server_alive_count_max');
+    my $quiet_since = Time::HiRes::time();
+    my $unanswered = 0;
+
     CLOOP:
     $ssh->{_cl_quit_pending} = 0;
     while (!$ssh->_quit_pending) {
         while (my $packet = Net::SSH::Perl::Packet->read_poll($ssh)) {
+            $quiet_since = Time::HiRes::time();
+            $unanswered = 0;
             if (my $code = $h->{ $packet->type }) {
                 $code->($cmgr, $packet);
             }
@@ -562,9 +572,29 @@ sub client_loop {
         # Channel 0 is the one from login, which might be closed already
         last unless grep { defined($_) && $_->{id} } @{ $cmgr->{channels} };
 
-        my($rready, $wready) = $select_class->select($rb, $wb);
+        my $wait;
+        if ($interval) {
+            $wait = $quiet_since + $interval - Time::HiRes::time();
+            $wait = 0 if $wait < 0;
+        }
+        $! = 0;
+        my($rready, $wready) = $select_class->select($rb, $wb, undef, $wait);
+        my $asked;
+        if ($interval && Time::HiRes::time() - $quiet_since >= $interval) {
+            croak "Timeout, server $ssh->{host} not responding"
+                if ++$unanswered > $count_max;
+            $ssh->debug("Asking the server to answer");
+            my $packet = $ssh->packet_start(SSH2_MSG_GLOBAL_REQUEST);
+            $packet->put_str('keepalive@openssh.com');
+            $packet->put_int8(1);
+            $packet->send;
+            $quiet_since = Time::HiRes::time();
+            $asked = 1;
+        }
         unless (defined $rready or defined $wready) {
-            next if ( $!{EAGAIN} || $!{EINTR} );
+            # With no error, the wait ended, maybe a little early, as on
+            # Windows, so wait for the rest
+            next if $asked || (defined $wait && !$!) || $!{EAGAIN} || $!{EINTR};
             die "select: $!";
         }
 

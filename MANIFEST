@@ -148,6 +148,7 @@ t/30-unknown-messages.t
 t/31-no-real-handles.t
 t/32-shell-raw-mode.t
 t/33-proxy-command.t
+t/34-server-alive.t
 t/99-perlcritic.t
 t/99-pod.t
 t/99-spellcheck.t

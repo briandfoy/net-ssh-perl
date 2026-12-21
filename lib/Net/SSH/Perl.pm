@@ -166,6 +166,9 @@ sub _init {
     unless (defined $ssh->{config}->get('connect_timeout')) {
         $ssh->{config}->set('connect_timeout', 30);
     }
+    unless (defined $ssh->{config}->get('server_alive_count_max')) {
+        $ssh->{config}->set('server_alive_count_max', 3);
+    }
 }
 
 sub _proto_init { }
@@ -962,6 +965,8 @@ Available options are:
     RhostsAuthentication
     RhostsRSAAuthentication
     RSAAuthentication
+    ServerAliveCountMax
+    ServerAliveInterval
     StrictHostKeyChecking
     UpdateHostKeys
     UsePrivilegedPort
@@ -999,6 +1004,12 @@ there's no limit. It doesn't limit how long a command can run.
 
 I<ProxyCommand> is a command to connect through, instead of connecting to
 the host. See L</ProxyCommand>.
+
+I<ServerAliveInterval> sends a keep-alive packet every N seconds when the
+server is idle. The default is 0.
+
+I<ServerAliveCountMax> ends the connection after N unanswered keep-alive
+packets in a row. The default is 3.
 
 =back
 

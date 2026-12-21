@@ -37,6 +37,8 @@ use Carp qw( croak );
     RhostsAuthentication    => [ \&_set_yesno, 'auth_rhosts' ],
     RhostsRSAAuthentication => [ \&_set_yesno, 'auth_rhosts_rsa' ],
     RSAAuthentication       => [ \&_set_yesno, 'auth_rsa' ],
+    ServerAliveCountMax     => [ \&_set_str, 'server_alive_count_max' ],
+    ServerAliveInterval     => [ \&_set_time, 'server_alive_interval' ],
     StrictHostKeyChecking   => [ \&_set_str, 'strict_host_key_checking' ],
     UpdateHostKeys          => [ \&_set_str, 'update_host_keys' ],
     UsePrivilegedPort       => [ \&_set_yesno, 'privileged' ],
