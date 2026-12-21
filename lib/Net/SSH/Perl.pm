@@ -594,8 +594,11 @@ Are you sure you want to continue connecting (yes/no)?);
         croak "Host key for '$host' has changed!";
     }
 
-    return unless $check_ip && !$no_address && $host =~ /[a-z][A-Z]+/;
-    my $ip = inet_ntoa(inet_aton($host)) or return;
+    return unless $check_ip && !$no_address
+        && $host =~ /[a-zA-Z]/ && $host !~ /:/;    # a name, not an address
+    # A host with only IPv6 has no address to check
+    my $packed = inet_aton($host) or return;
+    my $ip = inet_ntoa($packed);
 
     $status = _check_host_in_hostfile($ip, $port, $u_hostfile, $key);
     unless (defined $status && ($status == HOST_OK || $status == HOST_CHANGED)) {
