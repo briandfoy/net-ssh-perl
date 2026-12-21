@@ -61,12 +61,27 @@ sub _auth_agent {
     $iter = $auth->{_identity_iter} = $agent->identity_iterator
         unless $iter = $auth->{_identity_iter};
     my($key, $comment) = $iter->();
-    return unless $key;
+    return unless defined $comment;    # no more keys
+    unless ($key) {
+        $auth->{ssh}->debug("Publickey: skipping agent key '$comment', which we can't use");
+        return;
+    }
     # An RSA key needs the server's list to choose its signature algorithm
-    $key = Net::SSH::Perl::Key->new_from_blob($key->as_blob, undef,
-        $auth->{ssh}{'server-sig-algs'});
+    $key = Net::SSH::Perl::Key->new_identity_from_blob($key->as_blob, undef,
+        $auth->{ssh}{'server-sig-algs'}) or return;
     $auth->{ssh}->debug("Publickey: testing agent key '$comment'");
+    $auth->_debug_certificate($key);
     $auth->_test_pubkey($key, \&agent_sign);
+}
+
+sub _debug_certificate {
+    my($auth, $key) = @_;
+    return unless $key->isa('Net::SSH::Perl::Key::Certificate');
+    my $ssh = $auth->{ssh};
+    $ssh->debug(sprintf "Publickey: it's a certificate with key ID '%s' for %s",
+        $key->key_id, join(', ', $key->principals) || 'any user');
+    $ssh->debug("Publickey: the certificate isn't valid now, but the server decides")
+        unless $key->is_valid;
 }
 
 sub _auth_identity {
@@ -162,7 +177,7 @@ sub _test_pubkey {
         $ssh->debug("PK_OK received without existing key state."), return
             unless $key && $cb;
 
-        my $s_key = Net::SSH::Perl::Key->new_from_blob($blob, undef,
+        my $s_key = Net::SSH::Perl::Key->new_identity_from_blob($blob, undef,
             $ssh->{'server-sig-algs'});
         $ssh->debug("Failed extracting key from blob, pkalgorithm is '$alg'"),
             return unless $s_key;
@@ -229,6 +244,12 @@ server accepts the key as authorization, the client then asks the
 agent to sign a piece of data using the key, which the client sends
 to the server. If the server accepts an identity/key, authentication
 is successful.
+
+An identity in the agent can be an OpenSSH user certificate, which
+B<ssh-add> adds along with the key when it finds a F<-cert.pub> file.
+The client sends the certificate instead of the public key, and the
+agent signs with the key in it. It skips certificates that it doesn't
+support, such as DSA ones. See L<Net::SSH::Perl::Key::Certificate>.
 
 If the agent connection attempt fails, or if none of the identities
 returned from the agent allow for successful authentication,
