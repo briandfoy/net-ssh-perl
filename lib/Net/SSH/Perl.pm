@@ -209,6 +209,21 @@ sub _connect {
         my @serv = getservbyname(my $serv = $rport, 'tcp');
         $rport = $serv[2] || 22;
     }
+    my $sock = $ssh->_start_proxy_command($rport)
+        || $ssh->_connect_to_host($rport);
+
+    select((select($sock), $|=1)[0]);
+
+    $ssh->{session}{sock} = $sock;
+    $ssh->_exchange_identification;
+
+    _set_nonblocking($sock);
+
+    $ssh->debug("Connection established.");
+}
+
+sub _connect_to_host {
+    my($ssh, $rport) = @_;
     $ssh->debug("Connecting to $ssh->{host}, port $rport.");
     my($err, @addresses) = getaddrinfo($ssh->{host}, $rport,
         { socktype => SOCK_STREAM, protocol => IPPROTO_TCP });
@@ -227,16 +242,71 @@ sub _connect {
         undef $sock;
         }
     die "Can't connect to $ssh->{host}, port $rport: $err" unless $sock;
+    $sock;
+    }
 
-    select((select($sock), $|=1)[0]);
+# Run the ProxyCommand, as ssh does, and talk to the server through its
+# input and output. This gives nothing if there's no command.
+sub _start_proxy_command {
+    my($ssh, $rport) = @_;
+    my $command = $ssh->{config}->get('proxy_command');
+    return if !defined $command || $command eq 'none';
 
-    $ssh->{session}{sock} = $sock;
-    $ssh->_exchange_identification;
+    my %token = (
+        h   => $ssh->{host},
+        n   => $ssh->{config}{host},
+        p   => $rport,
+        r   => $ssh->{config}->get('user') || _current_user(),
+        '%' => '%',
+        );
+    $command =~ s/%([hnpr%])/$token{$1}/gs;
+    _warn_about_proxy_command($command);
+    $ssh->debug("Executing proxy command: $command");
 
-    _set_nonblocking($sock);
+    socketpair my $sock, my $theirs, AF_UNIX, SOCK_STREAM, PF_UNSPEC
+        or croak "Can't make a socket for the ProxyCommand: $!";
+    my $pid;
+    if ($^O eq 'MSWin32') {
+        # There's no real fork, so the command gets our STDIN and STDOUT
+        open my $stdin,  '<&', \*STDIN  or croak "Can't save STDIN: $!";
+        open my $stdout, '>&', \*STDOUT or croak "Can't save STDOUT: $!";
+        open STDIN,  '<&', $theirs or croak "Can't dupe the socket: $!";
+        open STDOUT, '>&', $theirs or croak "Can't dupe the socket: $!";
+        $pid = system 1, $command;
+        open STDIN,  '<&', $stdin  or croak "Can't restore STDIN: $!";
+        open STDOUT, '>&', $stdout or croak "Can't restore STDOUT: $!";
+        }
+    else {
+        my $shell = $ENV{SHELL} || '/bin/sh';
+        $pid = fork;
+        if (defined $pid && !$pid) {
+            close $sock or warn "Can't close the socket: $!\n";
+            if (open(STDIN, '<&', $theirs) && open(STDOUT, '>&', $theirs)) {
+                exec { $shell } $shell, '-c', "exec $command";
+                }
+            warn "Can't run the ProxyCommand: $!\n";
+            require POSIX;
+            POSIX::_exit(127);
+            }
+        }
+    croak "Can't run the ProxyCommand: $!" if !defined $pid || $pid <= 0;
+    close $theirs or croak "Can't close the socket: $!";
 
-    $ssh->debug("Connection established.");
-}
+    $ssh->{session}{proxy_command} =
+        Net::SSH::Perl::_ProxyCommand->new($pid);
+    $sock;
+    }
+
+# Windows ssh.exe doesn't send anything back when perl runs it this way
+sub _warn_about_proxy_command {
+    my $command = shift;
+    return unless $^O eq 'MSWin32';
+    my($program) = $command =~ /\A\s*("[^"]*"|\S+)/s or return;
+    $program =~ tr/"//d;
+    $program =~ s{.*[\\/]}{}s;
+    return unless $program =~ /\Assh(?:\.exe)?\z/is;
+    carp qq{Windows ssh doesn't work as a ProxyCommand from Perl. See "ProxyCommand on Windows" in Net::SSH::Perl};
+    }
 
 sub _set_nonblocking {
     my $sock = shift;
@@ -277,7 +347,9 @@ sub _wait_for_server {
     my $ssh = shift;
     vec(my $read = '', fileno $ssh->sock, 1) = 1;
     my $found = select $read, undef, undef, $ssh->{_timeout};
-    croak "Timed out waiting for $ssh->{host}" if $found == 0;
+    croak "Timed out waiting for $ssh->{host}",
+        $ssh->{session}{proxy_command} ? ' through its ProxyCommand' : ''
+        if $found == 0;
     }
 
 sub _create_socket {
@@ -488,6 +560,8 @@ sub check_host_key {
     my $hash_known_hosts = $ssh->{config}->get('hash_known_hosts');
     my $check_ip = $ssh->{config}->get('check_host_ip');
     $check_ip = 1 unless defined $check_ip;
+    # ssh doesn't use the address for a host behind a ProxyCommand
+    my $no_address = $ssh->{session}{proxy_command} ? 1 : 0;
 
     my $status = _check_host_in_hostfile($host, $port, $u_hostfile, $key);
     unless (defined $status && ($status == HOST_OK || $status == HOST_CHANGED)) {
@@ -510,14 +584,14 @@ Are you sure you want to continue connecting (yes/no)?);
                 croak "Aborted by user!";
             }
         }
-        _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts);
+        _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts, $no_address);
         $ssh->debug("Permanently added '$host' to the list of known hosts.");
     }
     else {
         croak "Host key for '$host' has changed!";
     }
 
-    return unless $check_ip && $host =~ /[a-z][A-Z]+/;
+    return unless $check_ip && !$no_address && $host =~ /[a-z][A-Z]+/;
     my $ip = inet_ntoa(inet_aton($host)) or return;
 
     $status = _check_host_in_hostfile($ip, $port, $u_hostfile, $key);
@@ -536,6 +610,24 @@ Are you sure you want to continue connecting (yes/no)?);
         }
     }
 }
+
+# This stops the ProxyCommand when the connection is done, as ssh does
+package Net::SSH::Perl::_ProxyCommand;
+
+sub new {
+    my($class, $pid) = @_;
+    bless { pid => $pid, owner => $$ }, $class;
+    }
+
+sub DESTROY {
+    my $self = shift;
+    return unless $self->{owner} == $$;    # not in a child process
+    local($?, $!);
+    kill $^O eq 'MSWin32' ? -9 : 'HUP', $self->{pid};    # all of it on Windows
+    waitpid $self->{pid}, 0;
+    }
+
+package Net::SSH::Perl;
 
 1;
 __END__
@@ -866,6 +958,7 @@ Available options are:
     PasswordPromptLogin
     Port
     Protocol
+    ProxyCommand
     RhostsAuthentication
     RhostsRSAAuthentication
     RSAAuthentication
@@ -903,6 +996,9 @@ I<ConnectTimeout> is a time, such as C<30> (seconds) or C<1m30s>. It's how
 long to wait for the server each time, while connecting and exchanging
 keys, before dying. The default is 30 seconds, and C<none> means that
 there's no limit. It doesn't limit how long a command can run.
+
+I<ProxyCommand> is a command to connect through, instead of connecting to
+the host. See L</ProxyCommand>.
 
 =back
 
@@ -1174,7 +1270,55 @@ subclass of this module, and its I<new> takes one more argument:
 
 It needs I<IO::Socket::Socks>, which isn't installed with this module.
 
-The I<ProxyCommand> setting from I<ssh> isn't supported.
+=head2 ProxyCommand
+
+As with I<ssh>, the I<ProxyCommand> setting is a command to connect
+through. The module runs the command, and talks to the server through
+the command's input and output instead of connecting to the host itself.
+The setting can be in a config file or in I<options>:
+
+    my $ssh = Net::SSH::Perl->new($host,
+        options => [ 'ProxyCommand nc %h %p' ] );
+
+The module doesn't run I<ssh> on its own. The command is whatever is in
+the setting. Its most common use is to go through a jump host with
+I<ssh>:
+
+    Host *.behind.example
+        ProxyCommand ssh -W %h:%p gateway.example
+
+Other commands don't need I<ssh>, such as I<nc> or I<ncat> straight to
+the host, I<connect> or I<corkscrew> for an HTTP proxy, or a small Perl
+program that passes the data along.
+
+In the command, these are replaced:
+
+    %h  the host, after HostName is applied
+    %n  the host as it was given to new
+    %p  the port
+    %r  the User setting, or else the local user
+    %%  a %
+
+C<ProxyCommand none> turns it off. The first setting wins, so that in
+I<options> overrides a config file.
+
+Except on Windows, the command runs with your I<SHELL>, or F</bin/sh>, as
+I<ssh> runs it. Its errors go to STDERR. The command stops when the
+connection is done. I<ConnectTimeout> limits how long the module waits
+for the server to answer through the command.
+
+As I<ssh> does, the module saves a host behind a proxy in F<known_hosts>
+without its IP address, since only the command might know how to find
+the host.
+
+=head2 ProxyCommand on Windows
+
+On Windows, Perl's I<system> runs the command. Windows OpenSSH's
+F<ssh.exe> doesn't work as a proxy command from Perl: it logs in, but it
+doesn't pass the server's data back, so the connection fails after
+I<ConnectTimeout>. Since F<ssh.exe> is the most common proxy command
+there, the module warns when the command runs I<ssh>. Other commands work, such
+as a Perl program that passes the data along.
 
 =head1 ADVANCED METHODS
 

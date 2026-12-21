@@ -33,6 +33,7 @@ use Carp qw( croak );
     PasswordPromptLogin     => [ \&_set_yesno, 'password_prompt_login' ],
     Port                    => [ \&_set_str, 'port' ],
     Protocol                => [ \&_protocol ],
+    ProxyCommand            => [ \&_proxy_command ],
     RhostsAuthentication    => [ \&_set_yesno, 'auth_rhosts' ],
     RhostsRSAAuthentication => [ \&_set_yesno, 'auth_rhosts_rsa' ],
     RSAAuthentication       => [ \&_set_yesno, 'auth_rsa' ],
@@ -115,6 +116,14 @@ sub _identity_file {
     $id_file =~ s!~!$ENV{HOME}!;
     push @{ $cfg->{o}{identity_files} }, $id_file;
 }
+
+# Not _set_str, since a command can start with a + or -
+sub _proxy_command {
+    my($cfg, $key, $command) = @_;
+    return if exists $cfg->{o}{proxy_command};
+    $command =~ s/\s+\z//s;
+    $cfg->{o}{proxy_command} = $command;
+    }
 
 sub _protocol {
     my($cfg, $key, $p_list) = @_;

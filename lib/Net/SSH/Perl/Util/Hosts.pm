@@ -77,10 +77,12 @@ sub _check_host_in_hostfile {
     $status;
 }
 
+# With $no_address, these don't look up the host's IP address, as for a
+# host reached through a ProxyCommand
 sub _all_keys_for_host {
-    my($host, $port, $hostfile) = @_;
+    my($host, $port, $hostfile, $no_address) = @_;
     my $ip;
-    if ($host =~ /[a-zA-Z]+/) {
+    if (!$no_address && $host =~ /[a-zA-Z]+/) {
         my $packed = inet_aton($host);
         $ip = inet_ntoa($packed) if $packed;
     }
@@ -122,7 +124,7 @@ sub _all_keys_for_host {
 }
 
 sub _add_host_to_hostfile {
-    my($host, $port, $hostfile, $key, $hash_flag) = @_;
+    my($host, $port, $hostfile, $key, $hash_flag, $no_address) = @_;
     unless (-e $hostfile) {
         require File::Basename;
         my $dir = File::Basename::dirname($hostfile);
@@ -134,7 +136,7 @@ sub _add_host_to_hostfile {
     }
 
     my $ip;
-    if ($host =~ /[a-zA-Z]+/) {
+    if (!$no_address && $host =~ /[a-zA-Z]+/) {
         my $packed = inet_aton($host);
         $ip = inet_ntoa($packed) if $packed;
         $ip = "[$ip]:$port" if $ip && defined $port && $port != 22;
@@ -163,11 +165,11 @@ sub _add_host_to_hostfile {
 }
 
 sub _remove_host_from_hostfile {
-    my($host, $port, $hostfile, $key) = @_;
+    my($host, $port, $hostfile, $key, $no_address) = @_;
     return unless -e $hostfile;
 
     my $ip;
-    if ($host =~ /[a-zA-Z]+/) {
+    if (!$no_address && $host =~ /[a-zA-Z]+/) {
         my $packed = inet_aton($host);
         $ip = inet_ntoa($packed) if $packed;
         $ip = "[$ip]:$port" if $ip && defined $port && $port != 22;

@@ -163,8 +163,10 @@ sub client_input_hostkeys {
         $port = $serv[2];
     }
     my $u_hostfile = $ssh->{config}->get('user_known_hosts');
+    # ssh doesn't use the address for a host behind a ProxyCommand
+    my $no_address = $ssh->{session}{proxy_command} ? 1 : 0;
     my %known_keys = map { $_->fingerprint($fp_hash) => $_ }
-       _all_keys_for_host($host, $port, $u_hostfile);
+       _all_keys_for_host($host, $port, $u_hostfile, $no_address);
 
     my $retained = 0;
     my @new_keys;
@@ -189,7 +191,7 @@ sub client_input_hostkeys {
     }
     foreach my $key (@deprecated_keys) {
         $ssh->debug('Removing deprecated ' . $key->ssh_name . 'key from known hosts');
-        _remove_host_from_hostfile($host, $port, $u_hostfile, $key);
+        _remove_host_from_hostfile($host, $port, $u_hostfile, $key, $no_address);
     }
 
     if (@new_keys) {
@@ -230,7 +232,7 @@ sub client_input_hostkeys {
         my $hash_known_hosts = $ssh->config->get('hash_known_hosts');
         foreach my $key (@verified_keys) {
             $ssh->debug('Adding ' . $key->ssh_name . ' key to known hosts');
-            _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts);
+            _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts, $no_address);
         }
     }
     return 1;
