@@ -25,7 +25,7 @@ eval {
     $HOSTNAME = hostname();
 };
 
-$VERSION = '2.144_01';
+$VERSION = '2.144_02';
 
 sub VERSION { $VERSION }
 

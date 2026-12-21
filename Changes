@@ -1,5 +1,39 @@
 Revision history for Net::SSH::Perl
 
+2.144_02 2026-12-21T09:00:29Z
+	* deprecate Net::SSH::Perl in favor of Net::OpenSSH (#73)
+	* support ProxyCommand, with a warning about ssh.exe on Windows (#28)
+	* support ServerAliveInterval and ServerAliveCountMax
+	* answer sshd's keepalives, so ClientAliveInterval doesn't drop us
+	* connect with IPv6 (#49)
+	* make ConnectTimeout work, and default to 30 seconds (#32, #70, #22)
+	* support servers that allow only one session (#41)
+	* put the terminal in raw mode in shell (#65)
+	* use the null device when STDIN isn't a real file (#31)
+	* don't hang when a command gets a lot of input (#3)
+	* don't hang when a command sends a lot to STDERR
+	* send the whole packet when the socket is busy (#43)
+	* don't use a whole CPU after STDIN ends (#62)
+	* don't hang in SSH1 on Windows (#19)
+	* read any type of key in the OpenSSH format (#74)
+	* sign with SHA-2 for RSA keys in ssh-agent
+	* fix write_private for Ed25519 keys and with no file name (#76, #59)
+	* check the types of host keys, and let + and - take several (#61)
+	* skip known_hosts lines that don't have a key we can use (#50)
+	* say how to turn on an algorithm when none match (#54)
+	* say why a key exchange can't load (#71)
+	* stop if the server has a different protocol (#60)
+	* return 1 from login, and document how to catch errors (#21)
+	* let the user passed to login override the config (#7)
+	* send the terminal size in the right order (#42)
+	* send TERM as it is when asking for a pty (#29)
+	* ignore messages that SSH doesn't define (#9)
+	* warn about commands that aren't encoded (#18)
+	* free everything when a connection is done (#5)
+	* skip a local port that's in use, in any language (#16)
+	* make the socket non-blocking on older perls too (#39)
+	* document how to use a SOCKS proxy (#8)
+
 2.144 2026-01-14T19:45:53Z
 	* fix an XS problem that prevented building the module (#75)
 
