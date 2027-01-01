@@ -63,6 +63,7 @@ my @skipped = (
     [ 'only a host',             $host ],
     [ 'a type we do not know',   entry('unknown-type') ],
     [ 'a type with a known one inside', entry('sk-ssh-ed25519@openssh.com') ],
+    [ 'a certificate',           entry('ssh-ed25519-cert-v01@openssh.com') ],
     [ 'an SSH1 key',             "$host 1024 35 1234567" ],
     [ 'a type without a key',    "$host ssh-ed25519" ],
     [ 'a key that is not base64', "$host ssh-ed25519 !!!!" ],

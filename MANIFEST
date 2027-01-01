@@ -59,6 +59,7 @@ lib/Net/SSH/Perl/Kex/DHGEX.pm
 lib/Net/SSH/Perl/Kex/DHGEXSHA1.pm
 lib/Net/SSH/Perl/Kex/DHGEXSHA256.pm
 lib/Net/SSH/Perl/Key.pm
+lib/Net/SSH/Perl/Key/Cert.pm
 lib/Net/SSH/Perl/Key/DSA.pm
 lib/Net/SSH/Perl/Key/ECDSA.pm
 lib/Net/SSH/Perl/Key/ECDSA256.pm

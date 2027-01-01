@@ -63,9 +63,9 @@ sub _auth_agent {
     my($key, $comment) = $iter->();
     return unless $key;
     # An RSA key needs the server's list to choose its signature algorithm
-    $key = Net::SSH::Perl::Key->new_from_blob($key->as_blob, undef,
+    $key = Net::SSH::Perl::Key->new_from_agent_blob($key->as_blob, undef,
         $auth->{ssh}{'server-sig-algs'});
-    $auth->{ssh}->debug("Publickey: testing agent key '$comment'");
+    $auth->{ssh}->debug("Publickey: testing agent key '$comment', " . $key->ssh_name);
     $auth->_test_pubkey($key, \&agent_sign);
 }
 
@@ -162,7 +162,7 @@ sub _test_pubkey {
         $ssh->debug("PK_OK received without existing key state."), return
             unless $key && $cb;
 
-        my $s_key = Net::SSH::Perl::Key->new_from_blob($blob, undef,
+        my $s_key = Net::SSH::Perl::Key->new_from_agent_blob($blob, undef,
             $ssh->{'server-sig-algs'});
         $ssh->debug("Failed extracting key from blob, pkalgorithm is '$alg'"),
             return unless $s_key;

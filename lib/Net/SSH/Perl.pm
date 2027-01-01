@@ -1032,6 +1032,13 @@ RSA/DSA identity files, though perhaps it should be). And if you're
 running in an interactive session and you've not provided a
 password, you'll be prompted for one.
 
+In SSH-2, I<login> tries the keys in I<ssh-agent> before the identity files,
+unless I<IdentitiesOnly> is on. It uses the agent's certificates too, for a
+server that trusts the authority that signed them. I<ssh-add> loads a key's
+certificate if it's in a file next to the key, such as
+F<id_ed25519-cert.pub>. The module doesn't read certificates from files
+itself, and it doesn't support them for host keys.
+
 By default, Net::SSH::Perl will open a channel with a shell
 on it. This is usually what you want. If you are tunneling
 another protocol over SSH, however, you may want to

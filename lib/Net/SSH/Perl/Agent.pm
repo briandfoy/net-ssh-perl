@@ -119,7 +119,7 @@ sub next_identity {
     else {
         my $blob = $ident->get_str;
         $comment = $ident->get_str;
-        $key = Net::SSH::Perl::Key->new_from_blob($blob);
+        $key = Net::SSH::Perl::Key->new_from_agent_blob($blob);
     }
     $agent->{num}--;
     wantarray ? ($key, $comment) : $key;
@@ -133,7 +133,8 @@ sub sign {
     $r->put_int8(SSH2_AGENTC_SIGN_REQUEST);
     $r->put_str($blob);
     $r->put_str($data);
-    $r->put_int32( $sign_flags{ $key->ssh_name } || 0 );
+    ( my $algorithm = $key->ssh_name ) =~ s/-cert-v01\@openssh\.com\z//;
+    $r->put_int32( $sign_flags{$algorithm} || 0 );
 
     my $reply = $agent->request($r);
     my $type = $reply->get_int8;

@@ -39,6 +39,18 @@ sub new_from_blob {
     __PACKAGE__->new($type, @_);
 }
 
+# The agent can have certificates too. This is separate from new_from_blob
+# because the code for host keys uses that, and it can't check certificates.
+sub new_from_agent_blob {
+    my $class = shift;
+    my($blob) = @_;
+    my $type = unpack('N/a', $blob) // '';
+    return $class->new_from_blob(@_)
+        unless $type =~ s/-cert-v01\@openssh\.com\z//;
+    return unless $KEY_TYPES{$type};
+    __PACKAGE__->new('Cert', @_);
+    }
+
 sub extract_public {
     my $class = shift;
     my($blob) = pop @_;
