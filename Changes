@@ -50,8 +50,7 @@ Revision history for Net::SSH::Perl
 
 2.142 2023-08-07T18:22:52Z
 	* Yank out the SIGNATURES stuff. This is something you can do locally
-	if you need that.
-	(#63)
+	if you need that (#63)
 	* Update the license files for those in Perl (#67, Paul Howart)
 
 2.141 2023-07-25T19:00:02Z
@@ -109,7 +108,7 @@ Revision history for Net::SSH::Perl
     - Fix blowfish compilation on SunOS [CPAN bug #116323]
     - Fix bug in Packet [CPAN bug #118335]
     - Add support for '+' syntax in MACs option
-    - Remove hmac-sha1 from default MACs. It can re-enabled 
+    - Remove hmac-sha1 from default MACs. It can re-enabled
       by passing the option: 'MACs +hmac-sha1'
 
 2.06 2016.10.04
@@ -153,7 +152,7 @@ Revision history for Net::SSH::Perl
     - Implement HashKnownHosts, KexAlgorithms, MACs config directives
     - Add XS code for Chacha20, BSD Blowfish, Ed25519 routines
     - Properly handle and create known_hosts entries when port is specified
-    - Remove obsolete ciphers, MACs, Kex from default list to duplicate 
+    - Remove obsolete ciphers, MACs, Kex from default list to duplicate
       upcoming OpenSSH behavior
     - Bug fixes
 
@@ -261,13 +260,13 @@ Revision history for Net::SSH::Perl
     - New co-maintainer, Greg Sabino Mullane (TURNSTEP).
     - Prevent t/03-packet.t from hanging due to high file descriptor.
       (altblue at n0i.net, rt.cpan.org #6101)
-    - Skip some tests if Math::GMP not installed (e.g. from choosing only 
-      protocol 2 in Makefile.PL) (Greg Sabino Mullane, reported in 
+    - Skip some tests if Math::GMP not installed (e.g. from choosing only
+      protocol 2 in Makefile.PL) (Greg Sabino Mullane, reported in
       rt.cpan.org #25152)
-    - If ENV{HOME} is not set, use getpwuid. If both fail and the dir 
-      is needed, we croak. (Greg Sabino Mullane, expanded from patch 
+    - If ENV{HOME} is not set, use getpwuid. If both fail and the dir
+      is needed, we croak. (Greg Sabino Mullane, expanded from patch
       by dgehl at inverse.ca in rt.cpan.org #25174)
-    - Fix incorrect logical/bitwise AND mixup (Peter.Haydon at uk.fujitsu.com, 
+    - Fix incorrect logical/bitwise AND mixup (Peter.Haydon at uk.fujitsu.com,
       rt.cpan.org #31490)
     - Allow empty stdin for SSH2 (rcp at rcable.co.uk, rt.cpan.org #32730)
     - Adjust terminal dimensions dynamically if Term::ReadKey is available
