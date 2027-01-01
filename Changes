@@ -1,5 +1,11 @@
 Revision history for Net::SSH::Perl
 
+2.144_03 2027-01-01T17:48:51Z
+	* support certificates from ssh-agent, with instructions (#33)
+	* say what type each ssh-agent key is in the debugging messages
+	* list IdentitiesOnly in the options
+	* make clean deletes only names that have a version number
+
 2.144_02 2026-12-21T09:00:29Z
 	* deprecate Net::SSH::Perl in favor of Net::OpenSSH (#73)
 	* support ProxyCommand, with a warning about ssh.exe on Windows (#28)
