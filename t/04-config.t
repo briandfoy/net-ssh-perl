@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 38;
+use Test::More tests => 44;
 
 use vars qw( $CFG_FILE );
 
@@ -148,4 +148,26 @@ my $cfg3 = Net::SSH::Perl::Config->new("dummy");
     is( $cfg->get('port'), 2022, 'port is from the config file' );
     is( $cfg->get('user'), 'c=d', 'so is the user' );
     is( $cfg->get('interactive'), undef, 'nothing is from the other hosts' );
+    }
+
+{
+    ## Only a ~ at the start is the home directory. Windows can have one in
+    ## the middle of a path, such as C:\Users\RUNNER~1.
+    local $ENV{HOME} = '/home/me';
+    my %files = (
+        '~/.ssh/id'               => '/home/me/.ssh/id',
+        'C:/Users/RUNNER~1/id'    => 'C:/Users/RUNNER~1/id',
+        '/keys/id~old'            => '/keys/id~old',
+        );
+    my %options = (
+        IdentityFile    => 'identity_files',
+        CertificateFile => 'certificate_files',
+        );
+    for my $option ( sort keys %options ) {
+        for my $file ( sort keys %files ) {
+            my $cfg = Net::SSH::Perl::Config->new('foo');
+            $cfg->merge_directive("$option $file");
+            is( $cfg->get( $options{$option} )->[0], $files{$file}, "$option $file" );
+            }
+        }
     }

@@ -116,13 +116,13 @@ sub _identity_file {
     my($cfg, $key, $id_file) = @_;
     $cfg->{identity_files} = []
         unless ref $cfg->{o}{identity_files} eq "ARRAY";
-    $id_file =~ s!~!$ENV{HOME}!;
+    $id_file =~ s!\A~!$ENV{HOME}!;
     push @{ $cfg->{o}{identity_files} }, $id_file;
 }
 
 sub _certificate_file {
     my($cfg, $key, $file) = @_;
-    $file =~ s!~!$ENV{HOME}!s;
+    $file =~ s!\A~!$ENV{HOME}!;
     push @{ $cfg->{o}{certificate_files} }, $file;
 }
 
