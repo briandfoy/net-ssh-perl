@@ -86,6 +86,9 @@ SAMPLES/TUTORIALS
 Take a look at the scripts in eg/ for help and examples of
 using Net::SSH::Perl.
 
+* eg/certificate.pl shows what is in an SSH certificate, logs in
+with it, and runs a command;
+
 * eg/cmd.pl is just a simple example of some of the
 functionality in the module;
 

@@ -1,5 +1,6 @@
 .perlcriticrc
 Changes
+eg/certificate.pl
 eg/cmd.pl
 eg/pscp
 eg/pssh
