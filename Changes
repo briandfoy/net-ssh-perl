@@ -1,5 +1,8 @@
 Revision history for Net::SSH::Perl
 
+2.146 2027-01-01T22:16:21Z
+	* set a literal $VERSION in SSH1 and SSH2, because PAUSE didn't index them
+
 2.145 2027-01-01T20:20:43Z
 	* support certificates from ssh-agent and from files, with instructions (#33)
 	* support the CertificateFile option (#33)
