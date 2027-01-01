@@ -83,26 +83,26 @@ One can enable via the "MACs" option.  For example:
 
 SAMPLES/TUTORIALS
 
-Take a look at the scripts in eg/ for help and examples of
+Take a look at the scripts in examples/ for help and examples of
 using Net::SSH::Perl.
 
-* eg/certificate.pl shows what is in an SSH certificate, logs in
+* examples/certificate.pl shows what is in an SSH certificate, logs in
 with it, and runs a command;
 
-* eg/cmd.pl is just a simple example of some of the
+* examples/cmd.pl is just a simple example of some of the
 functionality in the module;
 
-# eg/pssh is an ssh-like client for running commands on
+# examples/pssh is an ssh-like client for running commands on
 remote servers and connecting to a shell on remote servers;
 
-* eg/pscp is a very simple scp-like script;
+* examples/pscp is a very simple scp-like script;
 
-* eg/pssh-keygen is, as you might guess, an implementation of
+* examples/pssh-keygen is, as you might guess, an implementation of
 ssh-keygen in Perl, using the Net::SSH::Perl key libraries.
 It contains almost all of the functionality in the OpenSSH
 version of ssh-keygen.
 
-* eg/remoteinteract.pl is an example of using register_handler
+* examples/remoteinteract.pl is an example of using register_handler
 to interact with a remote (interactive) command.
 
 Both pssh and pscp support a subset of the command line options

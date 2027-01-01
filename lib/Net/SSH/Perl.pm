@@ -1128,7 +1128,7 @@ Ctrl-C goes to the remote command too, instead of stopping your program.
 Without I<Term::ReadKey>, your terminal holds each line until you press
 Enter.
 
-If you need an example, take a look at F<eg/pssh>, which uses this
+If you need an example, take a look at F<examples/pssh>, which uses this
 method to implement an ssh shell.
 
 =head2 $ssh->register_handler($packet_type, $subref [, @args ])
@@ -1201,7 +1201,7 @@ contents of each packet. For that, read through the SSH RFC, which
 explains each packet type in detail. There's a I<get_*> method for
 each datatype that you may need to read from a packet.
 
-Take a look at F<eg/remoteinteract.pl> for an example of interacting
+Take a look at F<examples/remoteinteract.pl> for an example of interacting
 with a remote command through the use of I<register_handler>.
 
 =item * SSH-2 Protocol
@@ -1574,7 +1574,7 @@ for more details.
 
 =head1 SUPPORT
 
-For samples/tutorials, take a look at the scripts in F<eg/> in
+For samples/tutorials, take a look at the scripts in F<examples/> in
 the distribution directory.
 
 Please report bugs at:
