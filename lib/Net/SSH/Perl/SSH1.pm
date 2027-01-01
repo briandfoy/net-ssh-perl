@@ -21,7 +21,7 @@ use File::Spec::Functions qw( catfile );
 use File::HomeDir ();
 
 use vars qw( $VERSION $CONFIG $HOSTNAME );
-$VERSION = $Net::SSH::Perl::VERSION;
+$VERSION = '2.146';
 
 sub version_string {
     my $class = shift;

@@ -24,7 +24,7 @@ use Time::HiRes ();
 use Errno;
 
 use vars qw( $VERSION $CONFIG $HOSTNAME );
-$VERSION = $Net::SSH::Perl::VERSION;
+$VERSION = '2.146';
 
 sub select_class { 'IO::Select' }
 
