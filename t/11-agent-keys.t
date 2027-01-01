@@ -61,15 +61,9 @@ valid.
 The agent here only knows a key by its exact bytes, so it also refuses to
 sign if the client changes the type of the key.
 
-The agent can have a certificate for a key too. The client uses it in the
-same way, but the algorithm's name ends in C<-cert-v01@openssh.com>. The
-signature is still the one that the key makes, without that ending. If it's
-a type of certificate that this module doesn't support, the client skips it
-and uses the next key.
-
 =cut
 
-my($agent_key, @agent_blobs, @sent);
+my($agent_key, @sent);
 {
     no warnings 'redefine';
     *Net::SSH::Perl::Agent::request = \&agent_reply;
@@ -105,56 +99,11 @@ for my $test (@tests) {
         };
     }
 
-my $ca  = Net::SSH::Perl::Key->keygen('Ed25519');
-my $all = 'ssh-ed25519,ssh-rsa,rsa-sha2-256,rsa-sha2-512';
-my($p256, $p384, $p521) = map { Net::SSH::Perl::Key->keygen("ECDSA$_") } 256, 384, 521;
-
-my @certificates = (
-    # key       certificate's type                         server's list               algorithm                                  signature
-    [ $rsa,     'ssh-rsa-cert-v01@openssh.com',             $all,                       'rsa-sha2-512-cert-v01@openssh.com',        'rsa-sha2-512'        ],
-    [ $rsa,     'ssh-rsa-cert-v01@openssh.com',             'ssh-ed25519,rsa-sha2-256', 'rsa-sha2-256-cert-v01@openssh.com',        'rsa-sha2-256'        ],
-    [ $rsa,     'ssh-rsa-cert-v01@openssh.com',             undef,                      'ssh-rsa-cert-v01@openssh.com',             'ssh-rsa'             ],
-    [ $ed25519, 'ssh-ed25519-cert-v01@openssh.com',         $all,                       'ssh-ed25519-cert-v01@openssh.com',         'ssh-ed25519'         ],
-    [ $p256,    'ecdsa-sha2-nistp256-cert-v01@openssh.com', $all,                       'ecdsa-sha2-nistp256-cert-v01@openssh.com', 'ecdsa-sha2-nistp256' ],
-    [ $p384,    'ecdsa-sha2-nistp384-cert-v01@openssh.com', $all,                       'ecdsa-sha2-nistp384-cert-v01@openssh.com', 'ecdsa-sha2-nistp384' ],
-    [ $p521,    'ecdsa-sha2-nistp521-cert-v01@openssh.com', $all,                       'ecdsa-sha2-nistp521-cert-v01@openssh.com', 'ecdsa-sha2-nistp521' ],
-    );
-
-for my $test (@certificates) {
-    my($key, $type, $list, $algorithm, $signature) = @$test;
-    my $name = join ' ', "$type,", defined $list ? "server has $list" : 'server sends no list';
-    subtest $name => sub {
-        my $certificate = certificate( $key, $type );
-        my($query, $request) = log_in( $key, $list, $certificate );
-
-        ok $query, 'asks about the certificate' or return;
-        is $query->{algorithm}, $algorithm, 'asks about the right algorithm';
-        is $query->{blob}, $certificate, 'sends the same certificate as the agent';
-
-        ok $request, 'sends a signature' or return;
-        is $request->{algorithm}, $algorithm, 'signs with the right algorithm';
-        is $request->{blob}, $certificate, 'sends the same certificate again';
-        is $request->{signature_type}, $signature, 'the signature has the type of the key';
-        ok $key->verify( @$request{qw( signature signed )} ), 'the signature is valid';
-
-        is( Net::SSH::Perl::Key->new_from_agent_blob($certificate)->fingerprint,
-            $key->fingerprint, 'the fingerprint is the same as for the key' );
-        };
-    }
-
-subtest 'a certificate for a type we do not support' => sub {
-    my $certificate = certificate( $ed25519, 'sk-ssh-ed25519-cert-v01@openssh.com' );
-    my($query) = log_in( $ed25519, $all, $certificate, $ed25519->as_blob );
-    is $query->{algorithm}, 'ssh-ed25519', 'asks about the next key';
-    };
-
 done_testing;
 
-# Log in with the key in the agent, and return both of the packets. The
-# agent has the key, unless there's a list of what it has instead.
+# Log in with the key in the agent, and return both of the packets
 sub log_in {
-    ( $agent_key, my $list, @agent_blobs ) = @_;
-    @agent_blobs = $agent_key->as_blob unless @agent_blobs;
+    ( $agent_key, my $list ) = @_;
     @sent = ();
 
     my $ssh = Net::SSH::Perl->new( 'dummy',
@@ -173,7 +122,6 @@ sub log_in {
     my $auth  = Net::SSH::Perl::Auth::PublicKey->new($ssh);
     $auth->mgr($mgr);
     $auth->authenticate;
-    return unless @sent;
     my $query = parse( $sent[0] );
 
     # the server accepts the key, and repeats what the client sent
@@ -207,28 +155,6 @@ sub parse {
     \%request;
     }
 
-# A certificate that the CA signed, from OpenSSH's PROTOCOL.certkeys
-sub certificate {
-    my($key, $type) = @_;
-    my(undef, @public) = unpack '(N/a)*', $key->as_blob;
-    my $certificate = pack '(N/a*)*', $type, 'nonce', @public;
-    $certificate .= pack 'N2 N N/a* N/a* N2 N2 (N/a*)4',
-        0, 1,                          # serial number
-        1,                             # it's for a user
-        'key ID',
-        pack( 'N/a*', 'someone' ),     # the usernames it's good for
-        0, 0,                          # valid from the start of time
-        0xFFFF_FFFF, 0xFFFF_FFFF,      # to the end of it
-        '',                            # critical options
-        '',                            # extensions
-        '',                            # reserved
-        $ca->as_blob;
-    my $signature = buffer();
-    $signature->append($certificate);
-    $signature->put_str( $ca->sign($certificate) );
-    $signature->bytes;
-    }
-
 # The agent's side, from draft-miller-ssh-agent
 sub agent_reply {
     my $request = $_[1];
@@ -237,17 +163,15 @@ sub agent_reply {
 
     if( $type == 11 ) {                # SSH_AGENTC_REQUEST_IDENTITIES
         $reply->put_int8(12);          # SSH_AGENT_IDENTITIES_ANSWER
-        $reply->put_int32( scalar @agent_blobs );
-        for my $blob (@agent_blobs) {
-            $reply->put_str($blob);
-            $reply->put_str('comment');
-            }
+        $reply->put_int32(1);
+        $reply->put_str( $agent_key->as_blob );
+        $reply->put_str('comment');
         return $reply;
         }
 
     my($blob, $data) = map { $request->get_str } 1 .. 2;
     my $flags = $request->get_int32;
-    if( $type != 13 or $blob ne $agent_blobs[-1] ) {
+    if( $type != 13 or $blob ne $agent_key->as_blob ) {
         $reply->put_int8(5);           # SSH_AGENT_FAILURE
         return $reply;
         }

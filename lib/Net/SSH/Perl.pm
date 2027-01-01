@@ -856,6 +856,17 @@ F<$ENV{HOME}/.ssh/identity>, and SSH2 authentication defaults to
 the three files F<$ENV{HOME}/.ssh/id_ed25519>, F<$ENV{HOME}/.ssh/id_ecdsa>,
 and F<$ENV{HOME}/.ssh/id_rsa>.
 
+For SSH2, if there's an OpenSSH certificate for the key next to the
+file, such as F<id_ed25519-cert.pub>, the client tries that after the
+key, as I<ssh> does. See L<Net::SSH::Perl::Key::Certificate>.
+
+=item * certificate_files
+
+A reference to a list of files with OpenSSH user certificates, as with
+the I<CertificateFile> option. The client tries each one after the
+identity file that has its key. You only need this for certificates
+that aren't next to their key files.
+
 =item * strict_host_key_checking
 
 This corresponds to the I<StrictHostKeyChecking> ssh configuration
@@ -942,6 +953,7 @@ Available options are:
     BindAddress
     Host
     BatchMode
+    CertificateFile
     ChallengeResponseAuthentication
     CheckHostIP
     Cipher

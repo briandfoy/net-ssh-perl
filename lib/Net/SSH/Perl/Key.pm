@@ -39,17 +39,42 @@ sub new_from_blob {
     __PACKAGE__->new($type, @_);
 }
 
-# The agent can have certificates too. This is separate from new_from_blob
-# because the code for host keys uses that, and it can't check certificates.
-sub new_from_agent_blob {
+# Only a user's key can be a certificate. Host keys and known_hosts use
+# new_from_blob, which doesn't know about certificates.
+sub new_identity_from_blob {
     my $class = shift;
     my($blob) = @_;
-    my $type = unpack('N/a', $blob) // '';
-    return $class->new_from_blob(@_)
-        unless $type =~ s/-cert-v01\@openssh\.com\z//;
-    return unless $KEY_TYPES{$type};
-    __PACKAGE__->new('Cert', @_);
+    my($type) = unpack 'N/a', $blob;
+    return __PACKAGE__->new_from_blob(@_)
+        unless defined $type && $type =~ /-cert-v01\@openssh\.com\z/s;
+
+    my $cert = eval { __PACKAGE__->new('Certificate', @_) } or return;
+    return unless $cert->cert_type == $cert->USER_CERT;
+    $cert;
+}
+
+# A file such as id_ed25519-cert.pub, from ssh-keygen -s
+sub read_certificate {
+    my $class = shift;
+    my($file, @args) = @_;
+    open my $fh, '<', $file or return;
+    my $line = <$fh>;
+    close $fh or return;
+    return unless defined $line;
+
+    my($type, $base64, $comment) = split ' ', $line, 3;
+    return unless defined $base64 && $type =~ /-cert-v01\@openssh\.com\z/s;
+    my $blob = decode_b64($base64);
+    return unless defined $blob && length $blob >= 4
+        && unpack('N/a', $blob) eq $type;
+
+    my $cert = __PACKAGE__->new_identity_from_blob($blob, @args) or return;
+    if (defined $comment) {
+        $comment =~ s/\s+\z//s;
+        $cert->comment($comment) if length $comment;
     }
+    $cert;
+}
 
 sub extract_public {
     my $class = shift;
@@ -231,6 +256,28 @@ object. This flag is used by certain key implementations (C<DSA>)
 to work around differences between SSH2 protocol implementations.
 
 Returns the new key object, which is blessed into the subclass.
+
+=head2 Net::SSH::Perl::Key->new_from_blob($blob [, $compat_flag_ref [, $sig_algs ]])
+
+Creates a key from its blob, using the type at the start of the blob.
+I<$sig_algs> is the server's C<server-sig-algs> list, which an RSA key
+uses to choose its signature algorithm. Returns undef if this module
+doesn't support the type.
+
+=head2 Net::SSH::Perl::Key->new_identity_from_blob($blob [, $compat_flag_ref [, $sig_algs ]])
+
+Like I<new_from_blob>, but for a key that a user logs in with, such as
+one from B<ssh-agent>. That can also be an OpenSSH user certificate,
+which returns a L<Net::SSH::Perl::Key::Certificate>. Returns undef for a
+certificate that it can't use: a type it doesn't support, a host
+certificate, or one that it can't parse.
+
+=head2 Net::SSH::Perl::Key->read_certificate($file [, $compat_flag_ref [, $sig_algs ]])
+
+Reads an OpenSSH user certificate from a file in the format that
+C<ssh-keygen -s> writes, such as F<id_ed25519-cert.pub>. Returns a
+L<Net::SSH::Perl::Key::Certificate>, or undef if the file doesn't have
+a user certificate that it can use.
 
 =head2 Net::SSH::Perl::Key->read_private($key_type, $file [, $pass])
 
