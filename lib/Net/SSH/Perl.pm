@@ -955,6 +955,7 @@ Available options are:
     HashKnownHosts
     HostKeyAlgorithms*
     HostName
+    IdentitiesOnly
     IdentityFile
     KexAlgorithms*
     MACs*
@@ -1033,11 +1034,8 @@ running in an interactive session and you've not provided a
 password, you'll be prompted for one.
 
 In SSH-2, I<login> tries the keys in I<ssh-agent> before the identity files,
-unless I<IdentitiesOnly> is on. It uses the agent's certificates too, for a
-server that trusts the authority that signed them. I<ssh-add> loads a key's
-certificate if it's in a file next to the key, such as
-F<id_ed25519-cert.pub>. The module doesn't read certificates from files
-itself, and it doesn't support them for host keys.
+unless I<IdentitiesOnly> is on. It uses the agent's certificates too. See
+L</"USING A CERTIFICATE">.
 
 By default, Net::SSH::Perl will open a channel with a shell
 on it. This is usually what you want. If you are tunneling
@@ -1340,6 +1338,146 @@ doesn't pass the server's data back, so the connection fails after
 I<ConnectTimeout>. Since F<ssh.exe> is the most common proxy command
 there, the module warns when the command runs I<ssh>. Other commands work, such
 as a Perl program that passes the data along.
+
+=head1 USING A CERTIFICATE
+
+A certificate is your public key with a signature from a certificate
+authority (CA), which is another SSH key. A server that trusts the CA lets
+you log in even if it doesn't have your own key.
+
+In SSH-2, I<login> uses the certificates that I<ssh-agent> has. The private
+key, its certificate and the agent are all on the machine where your program
+runs. These instructions use the programs that come with OpenSSH. If you
+already have a certificate that works with I<ssh>, skip to
+L</Load the certificate>.
+
+=head2 Make a certificate
+
+If you don't have a CA yet, make a key for it:
+
+    % ssh-keygen -t ed25519 -f user_ca
+
+Give it a passphrase, and keep F<user_ca> private. Anyone who has it can make
+certificates that your servers accept.
+
+Then sign your public key with it:
+
+    % ssh-keygen -s user_ca -I my-cert -n mango -V +1d ~/.ssh/id_ed25519.pub
+
+=over 4
+
+=item * -s
+
+The CA's private key.
+
+=item * -I
+
+A name for the certificate, which goes in the server's log.
+
+=item * -n
+
+The username on the server, which doesn't have to be your local one. To use
+more than one, put commas between them.
+
+=item * -V
+
+How long the certificate is good for. C<+1d> is one day from now.
+
+=back
+
+This makes F<~/.ssh/id_ed25519-cert.pub>. Keep it next to the private key,
+because that's where I<ssh-add> looks for it. To see what it has:
+
+    % ssh-keygen -L -f ~/.ssh/id_ed25519-cert.pub
+
+=head2 Trust the CA on the server
+
+On the server, add a line to that user's F<~/.ssh/authorized_keys>. It has
+C<cert-authority> and then the contents of F<user_ca.pub>, all on one line:
+
+    cert-authority ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
+
+The server doesn't need your public key or the certificate. To trust the CA
+for every user instead, the server's administrator can set
+I<TrustedUserCAKeys> in F<sshd_config>.
+
+=head2 Load the certificate
+
+Add your key to the agent. That loads the certificate too:
+
+    % ssh-add ~/.ssh/id_ed25519
+    Identity added: /home/me/.ssh/id_ed25519 (me@example)
+    Certificate added: /home/me/.ssh/id_ed25519-cert.pub (my-cert)
+
+When you need a new certificate, take the old one out of the agent before you
+sign the key again. Otherwise, the agent keeps both:
+
+    % ssh-add -d ~/.ssh/id_ed25519
+    % ssh-keygen -s user_ca -I my-cert -n mango -V +1d ~/.ssh/id_ed25519.pub
+    % ssh-add ~/.ssh/id_ed25519
+
+=head2 Log in with the certificate
+
+Your program doesn't have to say anything about the certificate:
+
+    use Net::SSH::Perl;
+
+    my $ssh = Net::SSH::Perl->new( 'host.example',
+        options => [ 'IdentitiesOnly no' ] );
+    $ssh->login('mango');
+    my($out, $err, $exit) = $ssh->cmd('uname -a');
+
+You need the I<IdentitiesOnly> option only if a config file sets it to
+C<yes>, which keeps the module from using the agent.
+
+I<login> tries every key and certificate in the agent, in order, and then the
+identity files. It stops at the first one that the server accepts. A server
+usually disconnects after it refuses six. If your agent has a lot of keys,
+give the program an agent of its own:
+
+    % ssh-agent sh -c 'ssh-add ~/.ssh/id_ed25519 && perl program.pl'
+
+=head2 Check that it used the certificate
+
+Call I<new> with C<< debug => 1 >>. The last key that it tests before the
+server accepts one should have a type that ends in C<-cert-v01@openssh.com>:
+
+    Publickey: testing agent key 'me@example', ssh-ed25519
+    Publickey: testing agent key 'me@example', ssh-ed25519-cert-v01@openssh.com
+    Public key is accepted, signing data.
+
+The fingerprint doesn't help, since a certificate has the same one as its
+key. The server's log also has the type, such as C<ED25519-CERT>.
+
+=head2 If the certificate doesn't work
+
+=over 4
+
+=item * It never tests the certificate
+
+See if C<ssh-add -l> has a line that ends in C<-CERT)>. If it does, a config
+file might set I<IdentitiesOnly> to C<yes>, or your program might not have
+the C<SSH_AUTH_SOCK> environment variable, as in a I<cron> job.
+
+=item * It tests the certificate, but you get C<Permission denied>
+
+Look in the server's log. C<name is not a listed principal> means that the
+username wasn't in C<-n> when you signed the key, and C<expired> means that
+you need a new certificate. If there's no reason in the log, check the
+C<cert-authority> line.
+
+=item * You get C<Too many authentication failures>
+
+The server refused too many other keys first. Use a separate agent, as in
+L</Log in with the certificate>.
+
+=back
+
+=head2 What isn't supported
+
+The module doesn't read certificates from files itself, so it doesn't have
+I<CertificateFile>. It doesn't support certificates for host keys, or for
+keys on hardware such as a FIDO token.
 
 =head1 ADVANCED METHODS
 
